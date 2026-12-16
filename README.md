@@ -12,9 +12,9 @@ short videos, reels and memory films. Faces stay real: the AI only adds gentle m
 ## Quick start (Windows, PowerShell)
 ```powershell
 python scripts/check_system.py          # check GPU, tools, disk
-.\scripts\setup_backend.ps1             # create .venv + install backend
+powershell -ExecutionPolicy Bypass -File .\scripts\setup_backend.ps1   # create .venv + install backend
 .\.venv\Scripts\python scripts\set_db_password.py   # asks Supabase DB password (hidden), saves .env, tests connection
-.\scripts\start_dev.ps1                 # API on http://127.0.0.1:8000
+powershell -ExecutionPolicy Bypass -File .\scripts\start_dev.ps1       # API on http://127.0.0.1:8000
 ```
 Open http://127.0.0.1:8000/api/v1/health or the interactive docs at http://127.0.0.1:8000/docs.
 

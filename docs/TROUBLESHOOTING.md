@@ -42,3 +42,9 @@ Your user folder has a space (`C:\Users\NFC User`). We use a plain Python venv i
 1. Supabase free projects pause after 7 days idle → open the Supabase dashboard and click **Restore/Resume**.
 2. Check `DATABASE_URL` in `.env`: must be the **Session pooler** URI, start with `postgresql+psycopg://`, and contain your DB password.
 3. Details are in `data/logs/pn_studio.log`.
+
+## `.\scripts\something.ps1` does nothing / "running scripts is disabled on this system"
+Windows blocks `.ps1` scripts by default on this laptop (execution policy = Restricted). Run them like this instead
+(only for that one run, does not change any Windows setting):
+`powershell -ExecutionPolicy Bypass -File .\scripts\start_dev.ps1`
+Or start the API directly: `.\.venv\Scripts\python -m uvicorn pn_studio.main:app --app-dir backend --port 8000`
