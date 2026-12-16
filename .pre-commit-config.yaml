@@ -1,0 +1,66 @@
+# Checks that run automatically before every `git commit`.
+# Install once:  .\.venv\Scripts\python -m pre_commit install
+repos:
+  # Standard checks from pre-commit-hooks, run as `python -m ...` because Windows App Control
+  # blocks the .exe launchers pre-commit would normally create.
+  - repo: local
+    hooks:
+      - id: trailing-whitespace
+        name: trailing-whitespace
+        entry: python -m pre_commit_hooks.trailing_whitespace_fixer
+        language: python
+        additional_dependencies: ["pre-commit-hooks==5.0.0"]
+        types: [text]
+      - id: end-of-file-fixer
+        name: end-of-file-fixer
+        entry: python -m pre_commit_hooks.end_of_file_fixer
+        language: python
+        additional_dependencies: ["pre-commit-hooks==5.0.0"]
+        types: [text]
+      - id: check-yaml
+        name: check-yaml
+        entry: python -m pre_commit_hooks.check_yaml
+        language: python
+        additional_dependencies: ["pre-commit-hooks==5.0.0"]
+        types: [yaml]
+      - id: check-toml
+        name: check-toml
+        entry: python -m pre_commit_hooks.check_toml
+        language: python
+        additional_dependencies: ["pre-commit-hooks==5.0.0"]
+        types: [toml]
+      - id: check-merge-conflict
+        name: check-merge-conflict
+        entry: python -m pre_commit_hooks.check_merge_conflict
+        language: python
+        additional_dependencies: ["pre-commit-hooks==5.0.0"]
+        types: [text]
+      - id: detect-private-key  # blocks committed private keys
+        name: detect-private-key
+        entry: python -m pre_commit_hooks.detect_private_key
+        language: python
+        additional_dependencies: ["pre-commit-hooks==5.0.0"]
+        types: [text]
+      - id: check-added-large-files  # blocks big files (photos, videos, model weights)
+        name: check-added-large-files
+        entry: python -m pre_commit_hooks.check_added_large_files
+        language: python
+        additional_dependencies: ["pre-commit-hooks==5.0.0"]
+        args: ["--maxkb=1000"]
+        stages: [pre-commit]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.4
+    hooks:
+      - id: ruff
+        args: ["--fix"]
+      - id: ruff-format
+
+  - repo: local
+    hooks:
+      - id: no-env-file
+        name: Block .env files (secrets)
+        entry: ".env files must never be committed (use .env.example)"
+        language: fail
+        files: '(^|/)\.env($|\.)'
+        exclude: '\.env\.example$'

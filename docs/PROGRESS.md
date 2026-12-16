@@ -1,0 +1,51 @@
+# Progress Log
+
+Newest entry on top. Each entry: date, what was done, what's next, open issues.
+
+---
+
+## 2026-12-16 — Session 1b: Phase 0 built
+
+**Done**
+- Owner OK'd Phase 0, chose **Supabase** (free tier) for the backend DB, and set the **free-of-cost rule**.
+- Installed via winget: **FFmpeg 9.1**, **Python 3.11.9**. Miniforge failed 3x (installer exit code 2) → switched to a Python venv (DECISIONS #15).
+- Git repo on branch `phase-0-foundation`, remote = GitHub `YarNaveen/PN_Studio_Ai`.
+- Folder skeleton, `.gitignore` (secrets/media/DB/logs/models blocked), configs, LICENSE (proprietary), README.
+- Backend: FastAPI app, `GET /api/v1/health` (app + DB + GPU), config (yaml + .env), logging with job id, DB engine for Supabase Postgres with SQLite fallback.
+- `scripts/check_system.py`, `setup_backend.ps1`, `start_dev.ps1`, `reset_data.ps1` (+ stubs for later phases).
+- Quality: pre-commit hooks, CI (ruff + mypy + pytest on Ubuntu), issue/PR templates.
+- Results: **9 tests pass** (+1 GPU test passes on the laptop), ruff clean, mypy clean. `/health` returns the RTX 3050 with 6144 MB.
+
+**Problems found + fixed**
+- HTTPS inspection on this network → pip SSL errors → use Windows cert store (`truststore`).
+- App Control blocked SQLAlchemy `.pyd` files → reinstall SQLAlchemy as pure Python (in setup script).
+- App Control blocks the `mypy.exe` launcher → use `python -m mypy`.
+
+**Next**
+- Owner adds Supabase `DATABASE_URL` to `.env` → verify `/health` shows `"kind":"postgres","ok":true`.
+- Merge `phase-0-foundation` → `main` after owner confirms. Then Phase 1.
+
+**Open issues**
+- Disk C: ~60 GB free (100 GB+ recommended before Phase 2).
+- Supabase free projects **pause after 7 days without activity** — un-pause from the dashboard if `/health` shows db not ok.
+
+---
+
+## 2026-12-16 — Session 1: Blueprint saved
+
+**Done**
+- Saved the master blueprint into the repo: `CLAUDE.md`, `docs/BLUEPRINT.md` and all other docs (some are placeholders until their phase).
+- Created Claude Code commands in `.claude/commands/`: `/status`, `/next-phase`, `/fix`, `/review`, `/docs-sync`.
+- Quick machine check:
+  - GPU: **NVIDIA GeForce RTX 3050 6GB Laptop GPU**, 6144 MiB VRAM, driver 610.91, CUDA UMD 13.3
+  - Git 2.54.0 ✅ · Node.js ✅ · Python 3.12.10 (system) ✅
+  - **Missing:** conda (Miniconda), FFmpeg
+  - Disk C: 62 GB free (blueprint recommends 100 GB+)
+
+**Next**
+- Owner approves the Phase 0 plan → build Phase 0.
+
+**Open issues**
+- Only ~62 GB free on C:. WanGP + models + env can take 30–60 GB. Consider freeing space or using another drive for `engine/`.
+- Folder is `C:\PN_Studio` (not a git repo yet). Remote: https://github.com/YarNaveen/PN_Studio_Ai.git
+- LICENSE choice pending (default: proprietary "All rights reserved").

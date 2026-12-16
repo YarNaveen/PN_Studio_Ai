@@ -1,0 +1,61 @@
+# PN Studio AI — main settings (no secrets here; secrets go in .env)
+app:
+  name: "PN Studio AI"
+  version: "0.0.1"
+  tagline: "Your moments, alive."
+
+api:
+  host: "127.0.0.1"
+  port: 8000
+  prefix: "/api/v1"
+  cors_origins: ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+paths:                       # relative to the project root
+  data: "data"
+  uploads: "data/uploads"
+  previews: "data/previews"
+  outputs: "data/outputs"
+  temp: "data/temp"
+  logs: "data/logs"
+  db: "data/db"
+  engine: "engine"
+  assets: "assets"
+
+database:
+  # URL comes from DATABASE_URL in .env (Supabase Postgres).
+  # If empty, this local SQLite file is used instead.
+  sqlite_file: "data/db/pn_studio.db"
+  connect_timeout_s: 5
+
+engines:                     # which implementation each interface uses
+  video: "local_wangp"       # local_wangp | mock | cloud_provider (disabled)
+  template: "template_ffmpeg"
+  image: "image_pillow"
+  tts: "none"
+  cloud_provider_enabled: false
+
+gpu:
+  max_concurrent_jobs: 1     # never run two GPU jobs together
+  default_preset: "dev"
+
+uploads:
+  max_photos: 10
+  min_photos: 2
+  max_mb_per_photo: 15
+  allowed_types: ["jpg", "jpeg", "png", "webp"]
+  strip_gps: true
+
+pipeline:
+  max_preview_rounds: 2
+  max_ai_clips_per_video: 2
+  face_similarity_threshold: 0.6
+  face_retry_max: 2
+  watermark_text: "PN Studio AI – Preview"
+  outro_text: "Made with PN Studio AI"
+
+retention:
+  delete_after_days_dev: 7
+  delete_after_days_prod: 30
+
+storage:
+  backend: "local"           # local now → s3 / r2 later (Supabase Storage free tier is only 1 GB)

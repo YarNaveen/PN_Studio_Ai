@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pn_studio"
+version = "0.0.1"
+description = "PN Studio AI — self-hosted AI video generator (backend)"
+requires-python = ">=3.10,<3.13"
+license = "LicenseRef-Proprietary"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+  "sqlmodel>=0.0.21",
+  "psycopg[binary]>=3.2",   # Postgres driver for Supabase
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.2",
+  "httpx>=0.27",            # used by FastAPI's TestClient
+  "ruff>=0.6",
+  "mypy>=1.10",
+  "types-PyYAML",
+  "pre-commit>=3.7",
+]
+
+[tool.setuptools.packages.find]
+include = ["pn_studio*"]
+
+# ---------------- ruff (lint + format) ----------------
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "PTH"]   # PTH = prefer pathlib (Windows + Linux)
+
+# ---------------- pytest ----------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["gpu: needs a real NVIDIA GPU (skipped in CI)"]
+addopts = "-m 'not gpu' -q"
+
+# ---------------- mypy (light) ----------------
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+warn_unused_ignores = true

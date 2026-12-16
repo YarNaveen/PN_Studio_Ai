@@ -1,0 +1,68 @@
+# ---------- SECRETS (never commit) ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# ---------- Runtime data: user photos, outputs, DBs, logs ----------
+data/*
+!data/README.md
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# ---------- AI engine + model weights ----------
+engine/*
+!engine/README.md
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.gguf
+*.onnx
+models/
+checkpoints/
+
+# ---------- Generated media (never commit) ----------
+*.mp4
+*.mov
+*.webm
+*.mkv
+*.avi
+*.heic
+# Sample/test images are generated at test time, not committed
+backend/tests/_samples/
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# ---------- Node / web ----------
+node_modules/
+web/dist/
+.vite/
+
+# ---------- Editors / OS ----------
+.vscode/*
+!.vscode/extensions.json
+.idea/
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# ---------- Claude Code local settings ----------
+.claude/settings.local.json
