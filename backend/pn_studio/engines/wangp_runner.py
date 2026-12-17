@@ -1,0 +1,61 @@
+"""Runs INSIDE WanGP's own Python environment (engine/Wan2GP/venv) — not in our backend env.
+
+Usage (called by local_wangp.py, cwd = engine/Wan2GP):
+    venv/Scripts/python.exe <this file> job.json
+
+job.json = {"settings": {...WanGP task settings...}, "output_dir": "...", "cli_args": [...]}
+Prints one line at the end:  PNRESULT {"success": bool, "files": [...], "errors": [...],
+                                       "seconds": float, "vram_peak_mb": int|null}
+Keep this file dependency-free (stdlib + WanGP only).
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import sys
+import time
+from pathlib import Path
+
+
+def main() -> int:
+    job = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    root = Path.cwd()
+    sys.path.insert(0, str(root))
+    start = time.monotonic()
+    out: dict[str, object] = {"success": False, "files": [], "errors": [], "vram_peak_mb": None}
+    try:
+        try:
+            import torch
+
+            torch.cuda.reset_peak_memory_stats()
+        except Exception:
+            torch = None
+        from shared.api import init
+
+        session = init(
+            root=root,
+            output_dir=Path(job["output_dir"]),
+            cli_args=list(job.get("cli_args", [])),
+            console_output=True,
+            console_isatty=False,
+        )
+        settings = session.get_default_settings(job["settings"]["model_type"])
+        settings.update(job["settings"])
+        result = session.submit_task(settings).result()
+        out["success"] = bool(result.success)
+        out["files"] = list(result.generated_files)
+        out["errors"] = [str(e) for e in result.errors]
+        if torch is not None:
+            out["vram_peak_mb"] = int(torch.cuda.max_memory_allocated() / 2**20)
+        with contextlib.suppress(Exception):
+            session.close()
+    except Exception as exc:  # report every failure as JSON so the backend can decide
+        out["errors"] = [f"{type(exc).__name__}: {exc}"]
+    out["seconds"] = round(time.monotonic() - start, 1)
+    print("PNRESULT " + json.dumps(out), flush=True)
+    return 0 if out["success"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

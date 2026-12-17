@@ -40,32 +40,32 @@ Checkboxes here are the **source of truth** for progress. Tick only when done an
 - [x] Tests with sample images (CI installs FFmpeg + Noto fonts)
 
 ## Phase 2 – Local AI engine setup
-- [ ] Read WanGP README/INSTALLATION docs
+- [x] Read WanGP README/INSTALLATION docs
 - [ ] `scripts/setup_engine.ps1`: clone WanGP into `engine/`, own env, matching PyTorch/CUDA
-- [ ] Choose lowest-VRAM profile + smallest i2v model for 6 GB
+- [x] Choose lowest-VRAM profile + smallest i2v model for 6 GB
 - [ ] Manual test: 1 photo → 5 s 480p clip via WanGP UI
 - [ ] Record time + VRAM in PROGRESS and DECISIONS
 
 ## Phase 3 – Engine layer
-- [ ] `engines/base.py` interfaces (VideoEngine, ImageEngine, TTSEngine, TemplateEngine)
-- [ ] `engines/local_wangp.py` (CLI/API/batch per WanGP docs, else subprocess; timeouts; logs)
-- [ ] `engines/mock_engine.py`
-- [ ] `engines/cloud_provider.py` stub (disabled)
-- [ ] `safety/face_check.py` (face-embedding similarity)
-- [ ] Retries (new seed, max 2) + Ken Burns fallback
-- [ ] ModelRun logging
-- [ ] OOM catch → retry with lower preset
-- [ ] CLI test + unit tests
+- [x] `engines/base.py` interfaces (VideoEngine, ImageEngine, TTSEngine, TemplateEngine)
+- [x] `engines/local_wangp.py` (CLI/API/batch per WanGP docs, else subprocess; timeouts; logs)
+- [x] `engines/mock_engine.py`
+- [x] `engines/cloud_provider.py` stub (disabled)
+- [x] `safety/face_check.py` (face-embedding similarity)
+- [x] Retries (new seed, max 2) + Ken Burns fallback
+- [ ] ModelRun logging (RunStats collected now; saved to DB in Phase 5)
+- [x] OOM catch → retry with lower preset
+- [x] CLI test + unit tests
 
 ## Phase 4 – Pipeline
-- [ ] Occasion recipes (YAML) for all 11 occasions
-- [ ] `pipeline/prompts.py`
-- [ ] Preview flow (A/B, template-only, 480p, watermarked)
-- [ ] Final flow (AI clips → face check → assemble → 720p → intro/outro)
-- [ ] `pipeline/assembler.py`
-- [ ] Progress updates
-- [ ] CLI to run a full job without the API
-- [ ] Tests (mock engine)
+- [x] Occasion recipes (YAML) for all 11 occasions
+- [x] `pipeline/prompts.py`
+- [x] Preview flow (A/B, template-only, 480p, watermarked)
+- [x] Final flow (AI clips → face check → assemble → 720p → intro/outro)
+- [x] `pipeline/assembler.py`
+- [x] Progress updates
+- [x] CLI to run a full job without the API
+- [x] Tests (mock engine)
 
 ## Phase 5 – Backend API + DB + queue + worker
 - [ ] SQLModel models (User, Job, Asset, Render, ModelRun, CreditLedger stub)

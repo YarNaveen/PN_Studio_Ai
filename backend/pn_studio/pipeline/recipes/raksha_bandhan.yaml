@@ -1,0 +1,21 @@
+# Occasion recipe (see docs/PIPELINE.md)
+id: raksha_bandhan
+name:
+  en: Raksha Bandhan
+  hi: रक्षा बंधन
+styles:
+- festive
+- romantic
+- memories
+- elegant
+title:
+  en: Happy Raksha Bandhan
+  hi: रक्षा बंधन की शुभकामनाएँ
+outro:
+  en: A bond of love
+  hi: प्यार का अटूट बंधन
+seconds_per_photo: 3.0
+ai:
+  max_clips: 2
+  motion_prompt: siblings smile at each other, soft warm light, gentle camera move
+safety_suffix: faces unchanged, natural realistic movement, no distortion

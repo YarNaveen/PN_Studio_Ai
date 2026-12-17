@@ -17,6 +17,9 @@ dependencies = [
   "psycopg[binary]>=3.2",   # Postgres driver for Supabase
   "pyyaml>=6.0",
   "pillow>=10.4",
+  "numpy>=1.26",
+  "opencv-python-headless>=4.10",
+  "truststore>=0.9",
 ]
 
 [project.optional-dependencies]
@@ -31,6 +34,9 @@ dev = [
 
 [tool.setuptools.packages.find]
 include = ["pn_studio*"]
+
+[tool.setuptools.package-data]
+pn_studio = ["pipeline/recipes/*.yaml"]
 
 # ---------------- ruff (lint + format) ----------------
 [tool.ruff]

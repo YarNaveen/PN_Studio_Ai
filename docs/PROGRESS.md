@@ -4,6 +4,22 @@ Newest entry on top. Each entry: date, what was done, what's next, open issues.
 
 ---
 
+## 2026-12-17 — Phases 3 + 4 built (engine layer + pipeline); Phase 2 in progress
+
+**Done**
+- Engine layer: `local_wangp` (WanGP subprocess runner, timeouts, OOM → lighter preset), `mock_engine`, `cloud_provider` stub (disabled), `ai_clip` (face check, retry with new seed, Ken Burns fallback).
+- Face check: OpenCV YuNet + SFace, threshold 0.45 (models auto-download, ~39 MB).
+- Pipeline: 11 occasion recipes (EN + HI), safe motion prompts, A/B previews (template-only), final video (AI clips + face check + 720p), progress callbacks.
+- CLI: `python -m pn_studio.cli job --stage preview|final ...`.
+- 36 tests pass (mock engine, no GPU); ruff + mypy clean.
+- WanGP cloned into `engine/Wan2GP` with its own venv; torch 2.10 + CUDA 13 works on the RTX 3050.
+
+**Open issues**
+- WanGP `pip install -r requirements.txt` breaks on this network (proxy corrupts some downloads: `InvalidChunkLength`). Installing with auto-skip of the broken package (`mcp`, not needed by us).
+- Real GPU clip test (time + VRAM) still to do.
+
+---
+
 ## 2026-12-17 — Phase 1 built: template video engine
 
 **Done**

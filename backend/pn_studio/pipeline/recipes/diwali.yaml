@@ -1,0 +1,21 @@
+# Occasion recipe (see docs/PIPELINE.md)
+id: diwali
+name:
+  en: Diwali
+  hi: दिवाली
+styles:
+- festive
+- elegant
+- romantic
+- memories
+title:
+  en: Happy Diwali
+  hi: शुभ दीपावली
+outro:
+  en: May your home glow with joy
+  hi: आपका घर खुशियों से रोशन रहे
+seconds_per_photo: 3.0
+ai:
+  max_clips: 2
+  motion_prompt: warm diya light flickers softly, people smile, gentle festive atmosphere
+safety_suffix: faces unchanged, natural realistic movement, no distortion

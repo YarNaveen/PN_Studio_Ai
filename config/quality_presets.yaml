@@ -1,28 +1,24 @@
-# Quality presets. On "CUDA out of memory" the engine steps DOWN this list automatically.
-# Values for dev/final will be tuned in Phase 2 after real tests on the RTX 3050 6 GB.
+# Quality presets for AI clips. On "CUDA out of memory" the engine steps DOWN this list
+# automatically: final -> dev -> safe. Tuned for RTX 3050 6 GB with WanGP ti2v_2_2_fastwan.
 order: ["final", "dev", "safe"]
 
 presets:
-  safe:                      # last resort if everything else runs out of memory
-    resolution: "480p"
-    seconds: 3
-    steps: 8
-  dev:                       # default while developing on the laptop
+  final:                     # best that fits the laptop GPU
     resolution: "480p"
     seconds: 5
-    steps: 10
+    upscale_to: "720p"       # final video is assembled at 720p
+  dev:                       # default while developing on the laptop
+    resolution: "480p"
+    seconds: 3.4
+  safe:                      # last resort if everything else runs out of memory
+    resolution: "480p"
+    seconds: 2
   preview:                   # template-only previews (no AI)
     resolution: "480p"
     ai: false
     seconds_total: 10
     watermark: true
-  final:                     # best that fits the laptop GPU (tuned in Phase 2)
-    resolution: "480p"
-    upscale_to: "720p"
-    seconds: 5
-    steps: 20
   premium:                   # reserved for a future server / cloud GPU
     resolution: "720p"
     seconds: 5
-    steps: 30
     enabled: false

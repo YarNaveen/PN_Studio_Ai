@@ -1,0 +1,22 @@
+# Occasion recipe (see docs/PIPELINE.md)
+id: wedding
+name:
+  en: Wedding
+  hi: शादी
+styles:
+- romantic
+- elegant
+- festive
+- memories
+title:
+  en: Just Married
+  hi: शुभ विवाह
+outro:
+  en: Two hearts, one journey
+  hi: दो दिल, एक सफ़र
+seconds_per_photo: 3.0
+ai:
+  max_clips: 2
+  motion_prompt: the couple smiles warmly, flower petals drift, gentle cinematic camera
+    move
+safety_suffix: faces unchanged, natural realistic movement, no distortion

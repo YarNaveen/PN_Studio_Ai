@@ -1,0 +1,22 @@
+# Occasion recipe (see docs/PIPELINE.md)
+id: birthday
+name:
+  en: Birthday
+  hi: जन्मदिन
+styles:
+- festive
+- romantic
+- elegant
+- memories
+title:
+  en: Happy Birthday
+  hi: जन्मदिन मुबारक
+outro:
+  en: Many happy returns
+  hi: आपको जन्मदिन की ढेरों शुभकामनाएँ
+seconds_per_photo: 3.0
+ai:
+  max_clips: 2
+  motion_prompt: the person smiles happily, soft party lights twinkle, gentle camera
+    push-in
+safety_suffix: faces unchanged, natural realistic movement, no distortion

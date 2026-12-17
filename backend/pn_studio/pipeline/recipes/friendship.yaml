@@ -1,0 +1,21 @@
+# Occasion recipe (see docs/PIPELINE.md)
+id: friendship
+name:
+  en: Friendship
+  hi: दोस्ती
+styles:
+- festive
+- memories
+- romantic
+- elegant
+title:
+  en: Friends Forever
+  hi: दोस्ती ज़िंदाबाद
+outro:
+  en: Here's to us
+  hi: हमारी दोस्ती के नाम
+seconds_per_photo: 3.0
+ai:
+  max_clips: 2
+  motion_prompt: friends smile and laugh naturally, soft daylight, gentle camera move
+safety_suffix: faces unchanged, natural realistic movement, no distortion

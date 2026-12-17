@@ -34,6 +34,15 @@ engines:                     # which implementation each interface uses
   tts: "none"
   cloud_provider_enabled: false
 
+wangp:                       # local AI engine (Phase 2/3)
+  root: "engine/Wan2GP"
+  model_type: "ti2v_2_2_fastwan"   # Wan2.2 TI2V 5B + FastWan LoRA: 3 steps, best for 6 GB
+  profile: "4"               # WanGP memory profile: 4 = default, 5 = fail-safe for low VRAM
+  attention: "sdpa"          # no extra kernels needed (sage/flash skipped on Windows)
+  fps: 24
+  timeout_s: 1800
+  extra_cli_args: ["--perc-reserved-mem-max", "0.25"]   # don't pin too much of the 24 GB RAM
+
 gpu:
   max_concurrent_jobs: 1     # never run two GPU jobs together
   default_preset: "dev"
@@ -48,7 +57,8 @@ uploads:
 pipeline:
   max_preview_rounds: 2
   max_ai_clips_per_video: 2
-  face_similarity_threshold: 0.6
+  face_similarity_threshold: 0.45   # SFace cosine; OpenCV's same-person cut-off is 0.363
+  face_check_required: true         # no face check available -> no AI clips (Ken Burns instead)
   face_retry_max: 2
   watermark_text: "PN Studio AI – Preview"
   outro_text: "Made with PN Studio AI"
@@ -56,6 +66,8 @@ pipeline:
 retention:
   delete_after_days_dev: 7
   delete_after_days_prod: 30
+
+models_dir: "data/models"    # face-check models etc. (git-ignored)
 
 storage:
   backend: "local"           # local now → s3 / r2 later (Supabase Storage free tier is only 1 GB)

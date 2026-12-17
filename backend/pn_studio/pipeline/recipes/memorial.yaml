@@ -1,0 +1,22 @@
+# Occasion recipe (see docs/PIPELINE.md)
+id: memorial
+name:
+  en: Memorial / Tribute
+  hi: श्रद्धांजलि
+styles:
+- tribute
+- memories
+- elegant
+- romantic
+title:
+  en: Forever in our hearts
+  hi: सदा हमारे दिलों में
+outro:
+  en: With love and gratitude
+  hi: प्रेम और कृतज्ञता के साथ
+seconds_per_photo: 4.0
+ai:
+  max_clips: 1
+  motion_prompt: very subtle gentle light movement, calm and peaceful, slow camera
+    drift
+safety_suffix: faces unchanged, natural realistic movement, no distortion

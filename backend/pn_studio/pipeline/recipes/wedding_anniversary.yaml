@@ -1,0 +1,21 @@
+# Occasion recipe (see docs/PIPELINE.md)
+id: wedding_anniversary
+name:
+  en: Wedding Anniversary
+  hi: शादी की सालगिरह
+styles:
+- romantic
+- memories
+- elegant
+- festive
+title:
+  en: Happy Anniversary
+  hi: सालगिरह मुबारक
+outro:
+  en: Forever together
+  hi: हमेशा साथ
+seconds_per_photo: 3.0
+ai:
+  max_clips: 2
+  motion_prompt: the couple smiles gently, soft breeze, slow cinematic push-in
+safety_suffix: faces unchanged, natural realistic movement, no distortion

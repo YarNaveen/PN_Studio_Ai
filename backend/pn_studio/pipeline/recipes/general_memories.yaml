@@ -1,0 +1,21 @@
+# Occasion recipe (see docs/PIPELINE.md)
+id: general_memories
+name:
+  en: General Memories
+  hi: यादें
+styles:
+- memories
+- romantic
+- elegant
+- festive
+title:
+  en: Our Memories
+  hi: हमारी यादें
+outro:
+  en: Moments that matter
+  hi: वो पल जो ख़ास हैं
+seconds_per_photo: 3.0
+ai:
+  max_clips: 2
+  motion_prompt: people smile naturally, soft light, slow cinematic camera drift
+safety_suffix: faces unchanged, natural realistic movement, no distortion

@@ -1,0 +1,21 @@
+# Occasion recipe (see docs/PIPELINE.md)
+id: christmas
+name:
+  en: Christmas
+  hi: क्रिसमस
+styles:
+- festive
+- elegant
+- romantic
+- memories
+title:
+  en: Merry Christmas
+  hi: मेरी क्रिसमस
+outro:
+  en: Peace, love and joy
+  hi: शांति, प्रेम और खुशियाँ
+seconds_per_photo: 3.0
+ai:
+  max_clips: 2
+  motion_prompt: soft fairy lights twinkle, people smile warmly, gentle camera move
+safety_suffix: faces unchanged, natural realistic movement, no distortion

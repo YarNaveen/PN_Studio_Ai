@@ -3,6 +3,8 @@
 Commands
   samples  [--out DIR] [--count N]                      make dummy test photos
   reel     --photos DIR|FILES... [options] --out FILE   template video (no AI)
+  job      --photos ... --occasion ID --stage preview|final [--option A|B]
+           [--engine mock|local_wangp]
 """
 
 from __future__ import annotations
@@ -65,6 +67,80 @@ def cmd_reel(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_job(args: argparse.Namespace) -> int:
+    """Run a full job without the API: previews (A/B) or the final video."""
+    from pn_studio.engines import registry
+    from pn_studio.engines.base import VideoEngine
+    from pn_studio.pipeline.final import make_final
+    from pn_studio.pipeline.job_input import JobInput
+    from pn_studio.pipeline.occasions import get_recipe
+    from pn_studio.pipeline.preview import make_previews
+
+    s = get_settings()
+    photos = _collect_photos(args.photos)
+    if not photos:
+        print("No photos found.", file=sys.stderr)
+        return 1
+    job = JobInput(
+        photos=photos,
+        occasion=args.occasion,
+        title_text=args.title or "",
+        names=args.names or "",
+        date_text=args.date or "",
+        language=args.language,
+        duration_s=args.duration,
+        aspect=args.aspect,
+        seed=args.seed,
+    )
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    template = registry.template_engine(s)
+
+    def show(pct: int, msg: str) -> None:
+        print(f"[{pct:3d}%] {msg}")
+
+    if args.stage == "preview":
+        for r in make_previews(template, job, out_dir, args.round, progress=show):
+            print(f"Option {r.option} ({r.style}): {r.path}")
+        return 0
+
+    recipe = get_recipe(job.occasion)
+    a, b = recipe.styles_for_round(args.round)
+    style = a if args.option == "A" else b
+    video: VideoEngine
+    if args.engine == "mock":
+        from pn_studio.engines.mock_engine import MockVideoEngine
+
+        video = MockVideoEngine()
+    else:
+        video = registry.video_engine(s, aspect=job.aspect)
+    presets, order = registry.load_presets()
+    p = s.raw["pipeline"]
+    result = make_final(
+        template,
+        video,
+        registry.face_checker(s),
+        job,
+        style,
+        out_dir / f"final_{style}.mp4",
+        s.path("temp"),
+        presets,
+        order,
+        max_ai_clips=args.ai_clips
+        if args.ai_clips is not None
+        else int(p["max_ai_clips_per_video"]),
+        start_preset=args.preset,
+        face_retry_max=int(p["face_retry_max"]),
+        require_face_check=bool(p.get("face_check_required", True)),
+        progress=show,
+    )
+    print(f"Final video: {result.path}")
+    print(f"AI clips: {result.ai_clips}  GPU seconds: {result.gpu_seconds}")
+    for f in result.fallbacks:
+        print(f"  fallback -> {f}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     setup_logging(get_settings().path("logs"))
     parser = argparse.ArgumentParser(prog="pn_studio", description="PN Studio AI tools")
@@ -88,6 +164,25 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--no-music", action="store_true")
     p.add_argument("--no-outro", action="store_true")
     p.set_defaults(func=cmd_reel)
+
+    p = sub.add_parser("job", help="run previews or a final video for an occasion")
+    p.add_argument("--photos", nargs="+", required=True)
+    p.add_argument("--occasion", required=True, help="e.g. wedding_anniversary, birthday, diwali")
+    p.add_argument("--stage", choices=["preview", "final"], default="preview")
+    p.add_argument("--option", choices=["A", "B"], default="A")
+    p.add_argument("--round", type=int, default=1)
+    p.add_argument("--title")
+    p.add_argument("--names")
+    p.add_argument("--date")
+    p.add_argument("--language", choices=["en", "hi", "both"], default="en")
+    p.add_argument("--duration", type=int, default=15)
+    p.add_argument("--aspect", default="9:16", choices=["9:16", "16:9", "1:1"])
+    p.add_argument("--engine", choices=["mock", "local_wangp"], default="local_wangp")
+    p.add_argument("--preset", default="dev", help="AI quality preset: final|dev|safe")
+    p.add_argument("--ai-clips", type=int, help="override max AI clips (0 = none)")
+    p.add_argument("--seed", type=int)
+    p.add_argument("--out-dir", default=str(get_settings().path("outputs") / "cli"))
+    p.set_defaults(func=cmd_job)
 
     args = parser.parse_args(argv)
     return int(args.func(args))
