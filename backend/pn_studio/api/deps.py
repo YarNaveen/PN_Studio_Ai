@@ -5,11 +5,12 @@ from __future__ import annotations
 import secrets
 from collections.abc import Iterator
 
-from fastapi import Header, HTTPException, Request
+from fastapi import Depends, Header, HTTPException, Request
 from sqlalchemy.engine import Engine
 from sqlmodel import Session
 
 from pn_studio.core.config import Settings
+from pn_studio.db.models import User
 from pn_studio.services.storage import Storage
 
 
@@ -47,3 +48,35 @@ def require_api_key(request: Request, x_api_key: str = Header(default="")) -> No
         return
     if not secrets.compare_digest(x_api_key.encode(), key.encode()):
         raise HTTPException(401, "Missing or wrong API key.")
+
+
+def get_current_user(
+    request: Request,
+    session: Session = Depends(get_session),  # noqa: B008
+    authorization: str = Header(default=""),
+) -> User | None:
+    """The logged-in user (Authorization: Bearer <token>).
+
+    None = anonymous local dev user — only while `auth.require_login` is false."""
+    from pn_studio.services.auth import AuthError, user_from_token
+
+    settings: Settings = request.app.state.settings
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() == "bearer" and token:
+        try:
+            return user_from_token(session, settings, token.strip())
+        except AuthError:
+            raise HTTPException(401, "Please log in again.") from None
+    if settings.raw["auth"].get("require_login") or settings.secrets.pn_env == "prod":
+        raise HTTPException(401, "Please log in.")
+    return None
+
+
+def owner_id(user: User | None) -> str:
+    return user.id if user else "local"
+
+
+def require_admin(user: User | None = Depends(get_current_user)) -> None:  # noqa: B008
+    """Admins only. The anonymous dev user counts as admin (local machine only)."""
+    if user is not None and not user.is_admin:
+        raise HTTPException(403, "Admins only.")

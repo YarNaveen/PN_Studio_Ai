@@ -48,7 +48,9 @@ class User(SQLModel, table=True):
     name: str = ""
     email: str | None = Field(default=None, index=True)
     plan: str = "free"
-    credit_balance: int = 0
+    credit_balance: int = 0  # unused: the balance is the sum of pn_credit_ledger
+    password_hash: str | None = None  # scrypt; never the password itself
+    is_admin: bool | None = None
     created_at: datetime = Field(default_factory=utcnow)
 
 
@@ -73,6 +75,8 @@ class Job(SQLModel, table=True):
     chosen_style: str | None = None
     seed: int | None = None
     voiceover: bool | None = None  # added in Phase 7 (nullable: added to existing tables)
+    paid: bool | None = None  # Phase 8: True = AI motion with credits, no watermark
+    credits_reserved: int | None = None
     consent_at: datetime | None = None
     error_message: str | None = None
     created_at: datetime = Field(default_factory=utcnow, index=True)
@@ -140,7 +144,7 @@ class CreditLedger(SQLModel, table=True):
     id: str = Field(default_factory=new_id, primary_key=True)
     user_id: str = Field(index=True)
     change: int
-    reason: str  # purchase | reserve | release | spend | refund
+    reason: str  # bonus | purchase | reserve | release | spend | refund
     job_id: str | None = None
     created_at: datetime = Field(default_factory=utcnow)
 

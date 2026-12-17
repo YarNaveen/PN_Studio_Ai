@@ -30,6 +30,7 @@ from pn_studio.pipeline.final import make_final
 from pn_studio.pipeline.job_input import JobInput
 from pn_studio.pipeline.preview import make_previews
 from pn_studio.safety.face_check import FaceChecker
+from pn_studio.services import credits
 from pn_studio.services import jobs as job_service
 from pn_studio.services.cleanup import cleanup_old_jobs, retention_days
 from pn_studio.services.storage import Storage
@@ -153,7 +154,8 @@ class Worker:
     def _final(self, job: Job, inp: JobInput) -> None:
         p = self.settings.raw["pipeline"]
         presets, order = registry.load_presets()
-        video = self.engines.video(self.settings, job.aspect)
+        paid = job.paid is not False  # free version: photo motion only + watermark
+        video = self.engines.video(self.settings, job.aspect) if paid else None
         if video is not None and not video.is_available():
             log.warning("video engine not available -> Ken Burns only")
             video = None
@@ -170,7 +172,8 @@ class Worker:
             self.storage.work_dir(job.id),
             presets,
             order,
-            max_ai_clips=int(p["max_ai_clips_per_video"]),
+            max_ai_clips=int(p["max_ai_clips_per_video"]) if paid else 0,
+            watermark=None if paid else str(p.get("free_watermark_text", "PN Studio AI")),
             start_preset=str(self.settings.raw["gpu"].get("default_preset", "dev")),
             face_retry_max=int(p["face_retry_max"]),
             require_face_check=bool(p.get("face_check_required", True)),
@@ -217,6 +220,9 @@ class Worker:
                     )
                 )
             fresh = job_service.get_job(s, job.id)
+            # Credits: kept only if AI motion was really used (else given back).
+            credits.settle(s, fresh, used=result.ai_clips > 0)
+            s.add(fresh)
             if fresh.status != JobStatus.CANCELLED:
                 fresh.status, fresh.progress = JobStatus.DONE, 100
                 fresh.progress_message = "Your video is ready!"
@@ -241,18 +247,27 @@ class Worker:
                 log.info("job stage done in %.1f s", time.monotonic() - started)
             except JobCancelled:
                 log.info("job cancelled by user")
+                self._release_credits(job_id)
             except Exception as exc:
                 log.exception("job failed")
                 msg = exc.user_message if isinstance(exc, PNStudioError) else None
                 with Session(self.db) as s:
                     j = job_service.get_job(s, job_id)
                     if j.status != JobStatus.CANCELLED:
+                        credits.settle(s, j, used=False)
                         j.status = JobStatus.FAILED
                         j.error_message = msg or "We couldn't create this video. Please try again."
                         j.progress_message = j.error_message
                         j.updated_at = utcnow()
                         s.add(j)
                         s.commit()
+
+    def _release_credits(self, job_id: str) -> None:
+        with Session(self.db) as s:
+            j = job_service.get_job(s, job_id)
+            credits.settle(s, j, used=False)
+            s.add(j)
+            s.commit()
 
     def run_once(self) -> bool:
         """Handle at most one job. Returns True if a job was processed."""

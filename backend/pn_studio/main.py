@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.engine import Engine
 
-from pn_studio.api.v1 import admin, files, health, jobs, templates
+from pn_studio.api.v1 import admin, auth, files, health, jobs, templates
 from pn_studio.core.config import Settings, get_settings
 from pn_studio.core.errors import ConflictError, NotFoundError, PNStudioError, ValidationError
 from pn_studio.core.logging import get_logger, setup_logging
@@ -35,7 +35,7 @@ def create_app(settings: Settings | None = None, db: Engine | None = None) -> Fa
         CORSMiddleware,
         allow_origins=s.cors_origins,
         allow_methods=["GET", "POST"],
-        allow_headers=["X-API-Key", "Content-Type"],
+        allow_headers=["X-API-Key", "Content-Type", "Authorization"],
     )
 
     @app.exception_handler(PNStudioError)
@@ -45,7 +45,14 @@ def create_app(settings: Settings | None = None, db: Engine | None = None) -> Fa
             log.error("unhandled app error: %s", exc)
         return JSONResponse({"detail": exc.user_message}, status_code=code)
 
-    for router in (health.router, templates.router, jobs.router, files.router, admin.router):
+    for router in (
+        health.router,
+        templates.router,
+        auth.router,
+        jobs.router,
+        files.router,
+        admin.router,
+    ):
         app.include_router(router, prefix=s.api_prefix)
 
     ok, err = check_db(engine)

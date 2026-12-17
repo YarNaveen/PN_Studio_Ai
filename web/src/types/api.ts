@@ -73,6 +73,7 @@ export interface Job {
   final: Render | null;
   poster: Render | null;
   voiceover: boolean;
+  paid: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -84,7 +85,26 @@ export interface JobList {
   offset: number;
 }
 
+export interface Me {
+  id: string;
+  email: string | null;
+  name: string;
+  is_admin: boolean;
+  logged_in: boolean;
+  credits: number;
+  films_today: number;
+  films_per_day: number;
+  ai_film_cost: number;
+}
+
+export interface Packs {
+  packs: { id: string; credits: number; price_inr: number }[];
+  mock: boolean;
+}
+
 export interface Stats {
+  users_total: number;
+  credits_by_reason: Record<string, number>;
   jobs_total: number;
   jobs_by_status: Record<string, number>;
   jobs_last_24h: number;

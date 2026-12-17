@@ -35,3 +35,9 @@
 ## Before public launch — legal review required
 - Indian IT Rules (AI-generated content labelling).
 - Digital Personal Data Protection Act, 2023 (DPDP) — personal data, consent, deletion.
+
+## Accounts (Phase 8)
+- Passwords are stored only as salted scrypt hashes; never logged. Login errors never say whether an email exists.
+- Login tokens are signed (HS256) with a secret from `.env` (`PN_JWT_SECRET`) or a random one in git-ignored `data/db/`.
+- Users only ever see their own jobs and files (file links are signed per file).
+- "Buy credits" is a mock in dev and refused when `PN_ENV=prod` — no real payment code exists yet.

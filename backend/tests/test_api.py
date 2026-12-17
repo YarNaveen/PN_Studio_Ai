@@ -67,11 +67,13 @@ def jpeg(color: tuple[int, int, int] = (200, 120, 90), size: tuple[int, int] = (
     return buf.getvalue()
 
 
-def upload(client: TestClient, n: int = 2, **form: Any) -> Any:
+def upload(
+    client: TestClient, n: int = 2, headers: dict[str, str] | None = None, **form: Any
+) -> Any:
     files = [("photos", (f"p{i}.jpg", jpeg((40 * i, 100, 150)), "image/jpeg")) for i in range(n)]
     data = {"occasion": "birthday", "consent": "true", "names": "Asha", "duration": "15"}
     data.update({k: str(v) for k, v in form.items()})
-    return client.post("/api/v1/jobs", files=files, data=data, headers=H)
+    return client.post("/api/v1/jobs", files=files, data=data, headers=headers or H)
 
 
 def mock_worker(s: Settings, db: Engine, **mock: int) -> Worker:

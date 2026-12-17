@@ -4,7 +4,11 @@
 
 Base URL (dev): `http://127.0.0.1:8000/api/v1`
 
-**Auth:** header `X-API-Key: <PN_API_KEY from .env>`.
+**Auth (two layers):**
+1. App key — header `X-API-Key: <PN_API_KEY from .env>` (for the M&M server / web app build).
+2. User login (Phase 8) — header `Authorization: Bearer <token>` from `/auth/register` or `/auth/login` (JWT, 7 days).
+   Each user sees only their own jobs (others get 404). While `auth.require_login: false` (dev), requests without a
+   login act as a local test user (no credits charged, counts as admin). `PN_ENV=prod` always requires a login.
 - Dev with no key set (empty or the `change-me...` placeholder) → no key needed (API listens on 127.0.0.1 only).
 - `PN_ENV=prod` with no key → every protected call returns 503 (fails closed).
 - `/health` and `/files/...` need no key (files use signed links instead). Later: JWT user login, added without breaking endpoints.
@@ -20,10 +24,15 @@ Base URL (dev): `http://127.0.0.1:8000/api/v1`
 | GET | `/jobs/{id}` | Status, progress %, message, queue position, previews (A/B), final |
 | POST | `/jobs/{id}/preview` | Queue a preview round (only if `auto_preview=false` was used) |
 | POST | `/jobs/{id}/reject` | Neither preview liked → next round with 2 new styles (max 2 rounds) |
-| POST | `/jobs/{id}/choose` | Body `{"option": "A"}` or `"B"` → queue the final video |
+| POST | `/jobs/{id}/choose` | `{"option": "A"\|"B", "use_credits": true}` → queue the final. `true` = AI motion, credits held (409 if too few); `false` = free version (photo motion + watermark) |
 | POST | `/jobs/{id}/cancel` | Cancel (a running job stops at its next step) |
 | GET | `/files/{path}?exp=&sig=` | Signed, expiring (6 h) link to a preview/final video or thumbnail |
-| GET | `/admin/stats` | Jobs by status, last 24 h, avg GPU seconds per final, AI failure rate, face-drift fallbacks |
+| GET | `/admin/stats` | Admins only: users, credits by reason, jobs by status, avg GPU s per final, AI failure rate, face-drift fallbacks |
+| POST | `/auth/register` | `{email, password (≥ 8), name}` → `{token, me}`; 20 free credits |
+| POST | `/auth/login` | `{email, password}` → `{token, me}` (401 "Email or password is not right.") |
+| GET | `/auth/me` | Name, credits, films today / per day, AI film cost |
+| GET | `/credits/packs` | Credit packs + `mock: true` while purchases are fake |
+| POST | `/credits/buy` | `{pack}` — **mock only** (no payment); refused in prod |
 
 ## POST /jobs (multipart form)
 | Field | Rule |
@@ -36,6 +45,11 @@ Base URL (dev): `http://127.0.0.1:8000/api/v1`
 | `duration` | 15 \| 30 \| 60 \| 90 |
 | `aspect` | `9:16` \| `16:9` \| `1:1` |
 | `auto_preview` | default `true` |
+
+## Credits
+Free film = photo motion + small watermark. AI motion = `credits.final_ai_cost` (10). Held at *choose*, kept when the film
+uses AI motion, **given back** if it fails, is cancelled, or no photo could safely get AI motion. Ledger: `pn_credit_ledger`
+(bonus / purchase / reserve / spend / release). Daily limit: `credits.free_jobs_per_day` new films per user.
 
 ## Job status flow
 ```

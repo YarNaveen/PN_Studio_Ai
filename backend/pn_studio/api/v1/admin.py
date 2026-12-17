@@ -8,12 +8,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from sqlmodel import Session, col, func, select
 
-from pn_studio.api.deps import get_session, require_api_key
-from pn_studio.db.models import Job, ModelRun, Render, utcnow
+from pn_studio.api.deps import get_session, require_admin, require_api_key
+from pn_studio.db.models import Job, ModelRun, Render, User, utcnow
 from pn_studio.schemas.jobs import StatsOut
+from pn_studio.services import credits
 from pn_studio.services import jobs as svc
 
-router = APIRouter(tags=["admin"], dependencies=[Depends(require_api_key)])
+router = APIRouter(tags=["admin"], dependencies=[Depends(require_api_key), Depends(require_admin)])
 
 
 @router.get("/admin/stats", response_model=StatsOut)
@@ -34,6 +35,8 @@ def stats(session: Annotated[Session, Depends(get_session)]) -> StatsOut:
         ).one()
     )
     return StatsOut(
+        users_total=int(session.exec(select(func.count()).select_from(User)).one()),
+        credits_by_reason=credits.totals(session),
         jobs_total=sum(by_status.values()),
         jobs_by_status=by_status,
         jobs_last_24h=int(last_24h),

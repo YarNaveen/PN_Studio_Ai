@@ -93,11 +93,11 @@ Checkboxes here are the **source of truth** for progress. Tick only when done an
 - [x] Add to recipes (voice line = recipe title + names + outro; card from the recipe title)
 
 ## Phase 8 – Accounts & credits (no real payments)
-- [ ] User accounts (email+password; OTP later)
-- [ ] Credit wallet: reserve / spend / release / refund
-- [ ] Mock "buy credits" (Razorpay later)
-- [ ] Free-tier limits
-- [ ] Admin page updates
+- [x] User accounts (email+password, scrypt + JWT; OTP later)
+- [x] Credit wallet: reserve / spend / release / refund
+- [x] Mock "buy credits" (Razorpay later)
+- [x] Free-tier limits (watermark, no AI, N films/day)
+- [x] Admin page updates
 
 ## Phase 9 – Hardening
 - [ ] Error handling everywhere

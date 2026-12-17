@@ -65,6 +65,7 @@ class JobOut(BaseModel):
     final: RenderOut | None
     poster: RenderOut | None  # greeting card PNG, made with the final film
     voiceover: bool
+    paid: bool  # AI motion with credits (no watermark)
     created_at: datetime
     updated_at: datetime
 
@@ -78,9 +79,12 @@ class JobListOut(BaseModel):
 
 class ChooseIn(BaseModel):
     option: Literal["A", "B"]
+    use_credits: bool = True  # False = free version (photo motion + watermark)
 
 
 class StatsOut(BaseModel):
+    users_total: int
+    credits_by_reason: dict[str, int]
     jobs_total: int
     jobs_by_status: dict[str, int]
     jobs_last_24h: int

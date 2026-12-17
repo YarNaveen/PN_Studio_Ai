@@ -7,14 +7,22 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from sqlmodel import Session, col, func, select
 
-from pn_studio.api.deps import get_app_settings, get_session, get_storage, require_api_key
+from pn_studio.api.deps import (
+    get_app_settings,
+    get_current_user,
+    get_session,
+    get_storage,
+    owner_id,
+    require_api_key,
+)
 from pn_studio.core.config import Settings
-from pn_studio.core.errors import ConflictError, ValidationError
+from pn_studio.core.errors import ConflictError, NotFoundError, ValidationError
 from pn_studio.core.logging import get_logger, job_context
-from pn_studio.db.models import Asset, Job, JobStatus, Render, utcnow
+from pn_studio.db.models import Asset, Job, JobStatus, Render, User, utcnow
 from pn_studio.engines.base import ASPECTS
 from pn_studio.pipeline.occasions import LANGUAGES, all_recipes
 from pn_studio.schemas.jobs import ChooseIn, JobListOut, JobOut, RenderOut
+from pn_studio.services import credits
 from pn_studio.services import jobs as svc
 from pn_studio.services.storage import Storage
 from pn_studio.services.uploads import check_count, save_photo
@@ -27,6 +35,15 @@ MAX_TEXT = 120
 SessionDep = Annotated[Session, Depends(get_session)]
 SettingsDep = Annotated[Settings, Depends(get_app_settings)]
 StorageDep = Annotated[Storage, Depends(get_storage)]
+UserDep = Annotated[User | None, Depends(get_current_user)]
+
+
+def _own_job(session: Session, job_id: str, user: User | None) -> Job:
+    """The job, only if it belongs to this user (admins see all). Others get 404."""
+    job = svc.get_job(session, job_id)
+    if job.user_id != owner_id(user) and not (user and user.is_admin):
+        raise NotFoundError(job_id)
+    return job
 
 
 def _max_rounds(s: Settings) -> int:
@@ -95,6 +112,7 @@ def job_out(session: Session, job: Job, storage: Storage, settings: Settings) ->
         final=_render_out(finals[-1], storage, prefix) if finals else None,
         poster=_render_out(posters[-1], storage, prefix) if posters else None,
         voiceover=bool(job.voiceover),
+        paid=job.paid is not False,
         created_at=job.created_at,
         updated_at=job.updated_at,
     )
@@ -110,6 +128,7 @@ def _clean_text(value: str, field: str) -> str:
 @router.post("/jobs", response_model=JobOut, status_code=201)
 async def create_job(
     session: SessionDep,
+    user: UserDep,
     settings: SettingsDep,
     storage: StorageDep,
     photos: Annotated[list[UploadFile], File(description="2-10 photos (jpg/png/webp)")],
@@ -136,6 +155,9 @@ async def create_job(
     if aspect not in ASPECTS:
         raise ValidationError("Aspect must be 9:16, 16:9 or 1:1.")
     check_count(len(photos), int(up["min_photos"]), int(up["max_photos"]))
+    per_day = int(settings.raw["credits"]["free_jobs_per_day"])
+    if user is not None and credits.jobs_today(session, user.id) >= per_day:
+        raise ConflictError(f"You can make {per_day} films a day. Please come back tomorrow.")
 
     job = Job(
         occasion=occasion,
@@ -146,6 +168,7 @@ async def create_job(
         duration=duration,
         aspect=aspect,
         voiceover=voiceover,
+        user_id=owner_id(user),
         consent_at=utcnow(),
     )
     with job_context(job.id):
@@ -189,36 +212,42 @@ async def create_job(
 @router.get("/jobs", response_model=JobListOut)
 def list_jobs(
     session: SessionDep,
+    user: UserDep,
     settings: SettingsDep,
     storage: StorageDep,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> JobListOut:
-    total = int(session.exec(select(func.count()).select_from(Job)).one())
+    mine = col(Job.user_id) == owner_id(user)
+    total = int(session.exec(select(func.count()).select_from(Job).where(mine)).one())
     rows = session.exec(
-        select(Job).order_by(col(Job.created_at).desc()).offset(offset).limit(limit)
+        select(Job).where(mine).order_by(col(Job.created_at).desc()).offset(offset).limit(limit)
     ).all()
     items = [job_out(session, j, storage, settings) for j in rows]
     return JobListOut(items=items, total=total, limit=limit, offset=offset)
 
 
 @router.get("/jobs/{job_id}", response_model=JobOut)
-def get_job(job_id: str, session: SessionDep, settings: SettingsDep, storage: StorageDep) -> JobOut:
-    return job_out(session, svc.get_job(session, job_id), storage, settings)
+def get_job(
+    job_id: str, user: UserDep, session: SessionDep, settings: SettingsDep, storage: StorageDep
+) -> JobOut:
+    return job_out(session, _own_job(session, job_id, user), storage, settings)
 
 
 @router.post("/jobs/{job_id}/preview", response_model=JobOut)
 def queue_preview(
-    job_id: str, session: SessionDep, settings: SettingsDep, storage: StorageDep
+    job_id: str, user: UserDep, session: SessionDep, settings: SettingsDep, storage: StorageDep
 ) -> JobOut:
-    job = svc.queue_preview(session, svc.get_job(session, job_id), _max_rounds(settings))
+    job = svc.queue_preview(session, _own_job(session, job_id, user), _max_rounds(settings))
     return job_out(session, job, storage, settings)
 
 
 @router.post("/jobs/{job_id}/reject", response_model=JobOut)
-def reject(job_id: str, session: SessionDep, settings: SettingsDep, storage: StorageDep) -> JobOut:
+def reject(
+    job_id: str, user: UserDep, session: SessionDep, settings: SettingsDep, storage: StorageDep
+) -> JobOut:
     """Neither preview is liked → next round with two new styles (max rounds in settings)."""
-    job = svc.get_job(session, job_id)
+    job = _own_job(session, job_id, user)
     if job.status != JobStatus.AWAITING_CHOICE:
         raise ConflictError("Please wait for the previews first.")
     job = svc.queue_preview(session, job, _max_rounds(settings))
@@ -227,13 +256,33 @@ def reject(job_id: str, session: SessionDep, settings: SettingsDep, storage: Sto
 
 @router.post("/jobs/{job_id}/choose", response_model=JobOut)
 def choose(
-    job_id: str, body: ChooseIn, session: SessionDep, settings: SettingsDep, storage: StorageDep
+    job_id: str,
+    body: ChooseIn,
+    user: UserDep,
+    session: SessionDep,
+    settings: SettingsDep,
+    storage: StorageDep,
 ) -> JobOut:
-    job = svc.choose(session, svc.get_job(session, job_id), body.option)
+    job = _own_job(session, job_id, user)
+    if user is None:
+        job.paid = True  # local dev user: AI motion without credits
+    elif body.use_credits:
+        if job.status != JobStatus.AWAITING_CHOICE:
+            raise ConflictError("Please wait for the previews first.")
+        credits.reserve(session, settings, job)
+        job.paid = True
+    else:
+        job.paid = False
+    job = svc.choose(session, job, body.option)  # commits the reservation together
     return job_out(session, job, storage, settings)
 
 
 @router.post("/jobs/{job_id}/cancel", response_model=JobOut)
-def cancel(job_id: str, session: SessionDep, settings: SettingsDep, storage: StorageDep) -> JobOut:
-    job = svc.cancel(session, svc.get_job(session, job_id))
+def cancel(
+    job_id: str, user: UserDep, session: SessionDep, settings: SettingsDep, storage: StorageDep
+) -> JobOut:
+    job = _own_job(session, job_id, user)
+    if job.status == JobStatus.QUEUED_FINAL:
+        credits.settle(session, job, used=False)  # not started yet: give credits back
+    job = svc.cancel(session, job)
     return job_out(session, job, storage, settings)

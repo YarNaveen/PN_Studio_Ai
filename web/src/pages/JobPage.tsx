@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
+import { useMe } from "../api/useMe";
 import { occasionName, useTemplates } from "../api/useTemplates";
 import Progress from "../components/Progress";
 import { AiLabel, Bilingual, Button, Notice } from "../components/ui";
@@ -40,6 +41,8 @@ export default function JobPage() {
   const [error, setError] = useState<string | null>(null);
   const [acting, setActing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [picked, setPicked] = useState<"A" | "B" | null>(null);
+  const { me, refresh } = useMe();
 
   const load = useCallback(
     () =>
@@ -111,15 +114,67 @@ export default function JobPage() {
                   <div className="mt-3 flex items-center justify-between gap-3">
                     <span className="text-lg font-bold">{STYLE_NAME[p.style] ?? p.style}</span>
                     <Button
+                      kind={picked === p.option ? "primary" : "quiet"}
+                      aria-pressed={picked === p.option}
                       disabled={acting}
-                      onClick={() => act(() => api.choose(job.id, p.option!))}
+                      onClick={() => setPicked(p.option)}
                     >
-                      Use this one
+                      {picked === p.option ? "Chosen" : "Use this one"}
                     </Button>
                   </div>
                 </div>
               ))}
             </div>
+            {picked && (
+              <div className="mt-8 max-w-3xl border-l-4 border-marigold pl-5" aria-live="polite">
+                <h3 className="text-xl font-bold">How should we make your film?</h3>
+                {me?.logged_in ? (
+                  <>
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <Button
+                        disabled={acting || me.credits < me.ai_film_cost}
+                        onClick={() =>
+                          act(() => api.choose(job.id, picked, true)).then(() => refresh())
+                        }
+                      >
+                        With AI motion, {me.ai_film_cost} credits
+                      </Button>
+                      <Button
+                        kind="quiet"
+                        disabled={acting}
+                        onClick={() => act(() => api.choose(job.id, picked, false))}
+                      >
+                        Free version
+                      </Button>
+                    </div>
+                    <p className="mt-2 text-slate">
+                      AI motion gently brings faces in your photos to life, with no watermark. The
+                      free version moves the camera over your photos and adds a small watermark. You
+                      have {me.credits} credits
+                      {me.credits < me.ai_film_cost && (
+                        <>
+                          {" "}
+                          (
+                          <Link to="/credits" className="underline">
+                            get more
+                          </Link>
+                          )
+                        </>
+                      )}
+                      . If AI motion can't be used on your photos, the credits come back.
+                    </p>
+                  </>
+                ) : (
+                  <Button
+                    className="mt-3"
+                    disabled={acting}
+                    onClick={() => act(() => api.choose(job.id, picked, true))}
+                  >
+                    Make my film
+                  </Button>
+                )}
+              </div>
+            )}
             <div className="mt-8">
               {roundsLeft > 0 ? (
                 <Button
@@ -164,7 +219,9 @@ export default function JobPage() {
               {job.final.resolution}, {Math.round(job.final.duration_s)} seconds.
               {job.final.ai_generated
                 ? ` ${job.final.ai_clips} moment(s) were animated by AI; faces were checked against your photos.`
-                : " Made with photo motion only, no AI changes."}{" "}
+                : job.paid
+                  ? " Made with photo motion; AI motion wasn't possible on these photos, so your credits were returned."
+                  : " Free version: photo motion with a small watermark."}{" "}
               Sharing to WhatsApp and the M&M app is coming soon.
             </p>
             {job.poster?.url && (

@@ -62,6 +62,7 @@ pipeline:
   face_retry_max: 2
   watermark_text: "PN Studio AI – Preview"
   outro_text: "Made with PN Studio AI"
+  free_watermark_text: "PN Studio AI"   # on free films (no credits used)
 
 retention:
   delete_after_days_dev: 7
@@ -72,6 +73,20 @@ tts:                         # voice-over (Phase 7). Piper runs on the CPU.
     en: "en_GB-alba-medium"          # CC BY 4.0 - OK for commercial use with credit
     hi: "hi_IN-priyamvada-medium"    # CC BY-NC-SA 4.0 - NON-commercial: replace before paid launch
   max_chars: 220
+
+auth:                        # Phase 8: accounts (email + password; OTP later)
+  require_login: false       # dev: requests without a login act as a local test user. Set true in prod.
+  token_days: 7
+  min_password_length: 8
+
+credits:                     # Phase 8: free = photo motion + watermark; credits = AI motion, no watermark
+  final_ai_cost: 10
+  signup_bonus: 20
+  free_jobs_per_day: 5       # new films per user per 24 h
+  mock_purchases: true       # fake "buy credits" for testing. Never true in prod (refused there).
+  packs:
+    small: {credits: 50, price_inr: 99}
+    large: {credits: 150, price_inr: 249}
 
 models_dir: "data/models"    # face-check models etc. (git-ignored)
 

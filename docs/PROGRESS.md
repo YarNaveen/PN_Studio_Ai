@@ -4,6 +4,17 @@ Newest entry on top. Each entry: date, what was done, what's next, open issues.
 
 ---
 
+## 2026-12-17 — Phase 8 built: accounts + credits (mock payments)
+
+**Done**
+- Sign up / log in (email + password), private jobs, 20 free credits, 5 films a day.
+- Choosing a preview: "With AI motion, 10 credits" or "Free version" (photo motion + watermark). Credits come back if AI motion wasn't possible, the film failed or was cancelled.
+- Mock "buy credits" page (test mode, no money). Admin stats show users + credits.
+- 66 tests; checked live on Supabase (register → 20 credits → mock buy → 70; other user's job → 404).
+- Note: a test account `tester+phase8@example.com` exists in Supabase from this check.
+
+---
+
 ## 2026-12-17 — Phase 7 built: voice-over + greeting cards
 
 **Done**

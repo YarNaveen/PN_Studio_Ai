@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
+import { useMe } from "../api/useMe";
 import { useTemplates } from "../api/useTemplates";
 import { Bilingual, Button, Notice } from "../components/ui";
 import type { Aspect, Lang } from "../types/api";
@@ -35,6 +36,7 @@ export default function Create() {
   const { data: t, error: tError } = useTemplates();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const { me, refresh } = useMe();
 
   const [occasion, setOccasion] = useState(params.get("occasion") ?? "");
   const [photos, setPhotos] = useState<File[]>([]);
@@ -99,6 +101,7 @@ export default function Create() {
     }).forEach(([k, v]) => form.append(k, v));
     try {
       const job = await api.createJob(form);
+      refresh();
       navigate(`/jobs/${job.id}`);
     } catch (err) {
       setError((err as Error).message);
@@ -112,6 +115,11 @@ export default function Create() {
       <p className="mt-2 text-slate text-lg">
         You'll see two short previews first. Pick the one you like for the full film.
       </p>
+      {me?.logged_in && (
+        <p className="mt-1 text-slate">
+          {me.films_today} of {me.films_per_day} films started today.
+        </p>
+      )}
 
       <div className="mt-8">
         <Step n={1} title="What's the occasion?">

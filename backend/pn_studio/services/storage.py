@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import secrets
 import shutil
 import time
 from pathlib import Path, PurePosixPath
@@ -20,6 +19,7 @@ from urllib.parse import quote
 
 from pn_studio.core.config import Settings
 from pn_studio.core.errors import NotFoundError
+from pn_studio.core.secrets import app_secret
 
 URL_TTL_S = 6 * 3600
 JOB_AREAS = ("uploads", "previews", "outputs")
@@ -71,15 +71,9 @@ class Storage:
     # ---------- signed URLs ----------
     def _key(self) -> bytes:
         if self._secret is None:
-            configured = self.settings.secrets.pn_file_secret
-            if configured:
-                self._secret = configured.encode()
-            else:  # keep a random secret in data/ (git-ignored) so links survive restarts
-                f = self.settings.path("db") / "file_secret.txt"
-                if not f.exists():
-                    f.parent.mkdir(parents=True, exist_ok=True)
-                    f.write_text(secrets.token_hex(32), encoding="utf-8")
-                self._secret = f.read_text(encoding="utf-8").strip().encode()
+            self._secret = app_secret(
+                self.settings, "file_secret", self.settings.secrets.pn_file_secret
+            )
         return self._secret
 
     def sign(self, rel_path: str, exp: int) -> str:
