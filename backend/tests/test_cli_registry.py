@@ -50,3 +50,20 @@ def test_cli_samples_and_mock_preview(tmp_path: Path) -> None:
     )
     assert code == 0
     assert list(out.rglob("*.mp4"))
+
+
+def test_settings_override_and_backend_check(tmp_path: Path) -> None:
+    import pytest
+
+    from pn_studio.core.config import Secrets, check_backends, deep_merge, load_settings
+
+    assert deep_merge({"a": {"x": 1, "y": 2}}, {"a": {"y": 3}}) == {"a": {"x": 1, "y": 3}}
+    s = load_settings(
+        secrets=Secrets(database_url="", pn_settings_override="config/settings.docker.yaml")
+    )
+    assert s.raw["auth"]["require_login"] is True and s.raw["credits"]["mock_purchases"] is False
+    assert s.raw["credits"]["final_ai_cost"] == 10  # untouched values stay
+    check_backends(s)
+    s.raw["storage"]["backend"] = "r2"
+    with pytest.raises(ValueError, match="not available yet"):
+        check_backends(s)

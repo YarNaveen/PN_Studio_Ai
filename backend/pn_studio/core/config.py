@@ -28,6 +28,8 @@ class Secrets(BaseSettings):
     supabase_url: str = ""
     supabase_anon_key: str = ""
     supabase_service_role_key: str = ""
+    # extra YAML merged over settings.yaml, e.g. config/settings.docker.yaml (per environment)
+    pn_settings_override: str = ""
 
 
 class Settings:
@@ -67,11 +69,43 @@ class Settings:
         return f"sqlite:///{sqlite_file.as_posix()}"
 
 
+def deep_merge(base: dict[str, Any], extra: dict[str, Any]) -> dict[str, Any]:
+    """Copy of `base` with `extra` laid over it (nested sections merged key by key)."""
+    out = dict(base)
+    for key, value in extra.items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = deep_merge(out[key], value)
+        else:
+            out[key] = value
+    return out
+
+
 def load_settings(settings_file: Path = SETTINGS_FILE, secrets: Secrets | None = None) -> Settings:
-    """Read settings.yaml + .env. Separate from get_settings() so tests can pass their own."""
+    """Read settings.yaml (+ optional override file) + .env. Tests pass their own values."""
+    secrets = secrets or Secrets()
     with settings_file.open(encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
-    return Settings(data, secrets or Secrets())
+    if secrets.pn_settings_override:
+        override = resolve(secrets.pn_settings_override)
+        data = deep_merge(data, yaml.safe_load(override.read_text(encoding="utf-8")) or {})
+    return Settings(data, secrets)
+
+
+# Swap-able backends. Only the ones listed here are built; the others are designed in
+# docs/DEPLOYMENT.md and plug in behind the same interfaces (Storage, job queue).
+SUPPORTED_BACKENDS = {"storage": ("local",), "queue": ("db",)}
+
+
+def check_backends(settings: Settings) -> None:
+    """Fail at start-up (not halfway through a job) if config asks for a backend we don't have."""
+    for section, supported in SUPPORTED_BACKENDS.items():
+        name = str(settings.raw.get(section, {}).get("backend", supported[0]))
+        if name not in supported:
+            raise ValueError(
+                f"{section}.backend = {name!r} is not available yet "
+                f"(supported: {', '.join(supported)}). "
+                "See docs/DEPLOYMENT.md."
+            )
 
 
 @lru_cache

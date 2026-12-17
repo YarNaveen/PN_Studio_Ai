@@ -1,0 +1,19 @@
+# Keep images small and secret-free: no data, models, secrets or dev junk.
+.git
+.env
+.env.*
+!.env.example
+data/
+engine/
+**/__pycache__
+**/*.pyc
+.venv/
+**/.mypy_cache
+**/.pytest_cache
+**/.ruff_cache
+web/node_modules
+web/dist
+backend/tests/_samples
+*.mp4
+*.safetensors
+*.log

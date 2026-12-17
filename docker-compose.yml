@@ -1,0 +1,50 @@
+# PN Studio AI on a Linux GPU server.  Guide: docs/DEPLOYMENT.md
+#   docker compose --profile gpu up -d --build   (API + web + GPU worker with WanGP)
+#   docker compose --profile cpu up -d --build   (no GPU: API + web + worker, AI clips mocked)
+# Secrets come from .env (never committed). Data + models live in volumes/folders outside the images.
+
+x-backend: &backend
+  env_file: .env
+  environment:
+    PN_ENV: prod
+    PN_SETTINGS_OVERRIDE: config/settings.docker.yaml
+  volumes:
+    - ./data:/app/data
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *backend
+    build: { context: ., dockerfile: docker/backend.Dockerfile, target: api }
+    image: pn-studio/api
+    expose: ["8000"]          # only nginx can reach it
+
+  worker:
+    <<: *backend
+    build: { context: ., dockerfile: docker/backend.Dockerfile, target: worker }
+    image: pn-studio/worker
+    volumes:
+      - ./data:/app/data
+      - ./engine-ckpts:/app/engine/Wan2GP/ckpts     # WanGP model weights (~14 GB, downloaded on first clip)
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }]
+    profiles: ["gpu"]
+
+  worker-cpu:
+    <<: *backend
+    build: { context: ., dockerfile: docker/backend.Dockerfile, target: api }
+    image: pn-studio/api
+    command: ["python", "-m", "pn_studio.worker", "--engine", "mock"]
+    profiles: ["cpu"]
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+      args: { VITE_PN_API_KEY: "${PN_API_KEY:-}" }
+    image: pn-studio/web
+    ports: ["80:80"]
+    depends_on: [api]
+    restart: unless-stopped

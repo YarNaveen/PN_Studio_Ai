@@ -14,7 +14,7 @@ from sqlalchemy.engine import Engine
 
 from pn_studio.api import middleware
 from pn_studio.api.v1 import admin, auth, files, health, jobs, templates
-from pn_studio.core.config import Settings, get_settings
+from pn_studio.core.config import Settings, check_backends, get_settings
 from pn_studio.core.errors import ConflictError, NotFoundError, PNStudioError, ValidationError
 from pn_studio.core.logging import get_logger, setup_logging
 from pn_studio.db.session import check_db, get_engine, init_db
@@ -26,6 +26,7 @@ STATUS = {ValidationError: 422, NotFoundError: 404, ConflictError: 409}
 
 def create_app(settings: Settings | None = None, db: Engine | None = None) -> FastAPI:
     s = settings or get_settings()
+    check_backends(s)
     engine = db or get_engine()
     setup_logging(s.path("logs"))
     app = FastAPI(title=s.app_name, version=s.version)

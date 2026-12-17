@@ -96,3 +96,6 @@ models_dir: "data/models"    # face-check models etc. (git-ignored)
 
 storage:
   backend: "local"           # local now → s3 / r2 later (Supabase Storage free tier is only 1 GB)
+
+queue:
+  backend: "db"              # jobs table + 1 worker now → redis later (several GPU workers)

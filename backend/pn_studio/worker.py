@@ -18,7 +18,7 @@ from pathlib import Path
 from sqlalchemy.engine import Engine
 from sqlmodel import Session
 
-from pn_studio.core.config import Settings, get_settings
+from pn_studio.core.config import Settings, check_backends, get_settings
 from pn_studio.core.errors import PNStudioError
 from pn_studio.core.logging import get_logger, job_context, setup_logging
 from pn_studio.core.tools import probe_duration, probe_video, run_ffmpeg
@@ -309,6 +309,7 @@ def main() -> int:
     ap.add_argument("--engine", choices=["config", "mock"], default="config")
     args = ap.parse_args()
     s = get_settings()
+    check_backends(s)
     setup_logging(s.path("logs"))
     db = get_engine()
     init_db(db)

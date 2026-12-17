@@ -1,0 +1,8 @@
+# Laid over settings.yaml inside Docker (PN_SETTINGS_OVERRIDE). Only what differs from dev.
+api:
+  cors_origins: []           # web and API share one origin behind nginx
+  rate_limits: true
+auth:
+  require_login: true        # production: every user signs in
+credits:
+  mock_purchases: false      # never fake purchases on a real server
