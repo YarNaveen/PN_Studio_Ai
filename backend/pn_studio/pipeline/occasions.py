@@ -12,7 +12,33 @@ import yaml
 from pn_studio.engines.styles import STYLES
 
 RECIPES_DIR = Path(__file__).with_name("recipes")
-LANGUAGES = ("en", "hi", "both")
+# Single languages we have texts + a voice for. A job's language is one of these, "<code>+en"
+# (that language and English, e.g. "te+en"), or "both" (old name for "hi+en").
+SINGLE_LANGUAGES = ("en", "hi", "te", "ta", "kn", "ml", "mr", "gu", "bn")
+LANGUAGE_NAMES = {
+    "en": "English",
+    "hi": "हिन्दी",
+    "te": "తెలుగు",
+    "ta": "தமிழ்",
+    "kn": "ಕನ್ನಡ",
+    "ml": "മലയാളം",
+    "mr": "मराठी",
+    "gu": "ગુજરાતી",
+    "bn": "বাংলা",
+}
+LANGUAGES = (
+    *SINGLE_LANGUAGES,
+    "both",
+    *(f"{code}+en" for code in SINGLE_LANGUAGES if code != "en"),
+)
+TRANSLATIONS_FILE = RECIPES_DIR / "translations.yaml"
+
+
+def language_parts(language: str) -> list[str]:
+    """'te+en' -> ['te', 'en'];  'both' -> ['hi', 'en'];  'te' -> ['te']."""
+    if language == "both":
+        return ["hi", "en"]
+    return language.split("+")
 
 
 @dataclass(frozen=True)
@@ -34,17 +60,21 @@ class Recipe:
         return self.styles[i % n], self.styles[(i + 1) % n]
 
 
-def _parse(data: dict[str, Any]) -> Recipe:
+def _parse(data: dict[str, Any], extra: dict[str, list[str]] | None = None) -> Recipe:
+    """extra = {language: [name, title, outro]} from translations.yaml."""
+    name, title, outro = dict(data["name"]), dict(data["title"]), dict(data["outro"])
+    for lang, (n, t, o) in (extra or {}).items():
+        name[lang], title[lang], outro[lang] = n, t, o
     styles = tuple(data["styles"])
     for s in styles:
         if s not in STYLES:
             raise ValueError(f"recipe {data['id']}: unknown style '{s}'")
     return Recipe(
         id=data["id"],
-        name=dict(data["name"]),
+        name=name,
         styles=styles,
-        title=dict(data["title"]),
-        outro=dict(data["outro"]),
+        title=title,
+        outro=outro,
         seconds_per_photo=float(data.get("seconds_per_photo", 3.0)),
         ai_max_clips=int(data.get("ai", {}).get("max_clips", 2)),
         motion_prompt=str(data.get("ai", {}).get("motion_prompt", "")),
@@ -55,8 +85,12 @@ def _parse(data: dict[str, Any]) -> Recipe:
 @lru_cache
 def all_recipes() -> dict[str, Recipe]:
     recipes = {}
+    translations = yaml.safe_load(TRANSLATIONS_FILE.read_text(encoding="utf-8")) or {}
     for f in sorted(RECIPES_DIR.glob("*.yaml")):
-        r = _parse(yaml.safe_load(f.read_text(encoding="utf-8")))
+        if f == TRANSLATIONS_FILE:
+            continue
+        data = yaml.safe_load(f.read_text(encoding="utf-8"))
+        r = _parse(data, translations.get(data["id"]))
         recipes[r.id] = r
     return recipes
 
@@ -69,7 +103,8 @@ def get_recipe(occasion: str) -> Recipe:
 
 
 def localized(texts: dict[str, str], language: str) -> list[str]:
-    """Lines to show for a language: 'en', 'hi' or 'both' (English then Hindi)."""
-    if language == "both":
-        return [texts["en"], texts["hi"]]
-    return [texts.get(language) or texts["en"]]
+    """Lines to show: one per language; with English, English comes first ('te+en' -> en, te)."""
+    parts = language_parts(language)
+    if "en" in parts and len(parts) > 1:
+        parts = ["en", *[p for p in parts if p != "en"]]
+    return [texts.get(p) or texts["en"] for p in parts]

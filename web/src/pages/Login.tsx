@@ -5,7 +5,7 @@ import { useMe } from "../api/useMe";
 import { Button, Notice } from "../components/ui";
 
 const field =
-  "rounded-lg border-2 border-mist bg-white px-3 py-2 text-lg focus:border-peacock focus:outline-none";
+  "rounded-lg border-2 border-mist bg-white/5 px-3 py-2 text-lg focus:border-peacock focus:outline-none";
 
 export default function Login() {
   const [params] = useSearchParams();

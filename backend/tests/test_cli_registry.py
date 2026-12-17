@@ -67,3 +67,25 @@ def test_settings_override_and_backend_check(tmp_path: Path) -> None:
     s.raw["storage"]["backend"] = "r2"
     with pytest.raises(ValueError, match="not available yet"):
         check_backends(s)
+
+
+def test_indian_languages_have_texts_voices_and_fonts() -> None:
+    from pn_studio.core.config import load_settings
+    from pn_studio.engines.fonts import script_of
+    from pn_studio.pipeline.occasions import (
+        LANGUAGES,
+        SINGLE_LANGUAGES,
+        all_recipes,
+        language_parts,
+        localized,
+    )
+
+    voices = load_settings().raw["tts"]["voices"]
+    for code in SINGLE_LANGUAGES:
+        assert code in voices  # a voice for every language we offer
+        assert f"{code}+en" in LANGUAGES or code == "en"
+        for r in all_recipes().values():
+            assert r.title.get(code) and r.outro.get(code) and r.name.get(code)
+    assert script_of(all_recipes()["diwali"].title["te"]) == "telugu"
+    assert language_parts("te+en") == ["te", "en"] and language_parts("both") == ["hi", "en"]
+    assert localized(all_recipes()["diwali"].title, "te+en")[0] == "Happy Diwali"

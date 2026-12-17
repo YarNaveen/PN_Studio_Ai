@@ -1,6 +1,7 @@
 // Mirrors backend/pn_studio/schemas/jobs.py
 
-export type Lang = "en" | "hi" | "both";
+/** "en", "hi", "te", ... or "<code>+en" (that language and English); "both" = "hi+en". */
+export type Lang = string;
 export type Aspect = "9:16" | "16:9" | "1:1";
 export type JobStatus =
   | "created"
@@ -18,9 +19,9 @@ export type JobStatus =
 
 export interface Occasion {
   id: string;
-  name: { en: string; hi: string };
+  name: { en: string; hi: string } & Record<string, string>;
   styles: string[];
-  title: { en: string; hi: string };
+  title: { en: string; hi: string } & Record<string, string>;
 }
 
 export interface Templates {
@@ -28,6 +29,7 @@ export interface Templates {
   durations: number[];
   aspects: Aspect[];
   languages: Lang[];
+  language_names: Record<string, string>;
   min_photos: number;
   max_photos: number;
   max_mb_per_photo: number;

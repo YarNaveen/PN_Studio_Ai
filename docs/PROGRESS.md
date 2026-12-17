@@ -4,6 +4,21 @@ Newest entry on top. Each entry: date, what was done, what's next, open issues.
 
 ---
 
+## 2026-12-17 — Languages + new dark studio UI (owner request)
+
+**Done**
+- Titles, voice-over and greeting cards in 9 languages: English, हिन्दी, తెలుగు, தமிழ், ಕನ್ನಡ, മലയാളം, मराठी, ગુજરાતી, বাংলা
+  (+ "with English"). Free Piper voices; correct script fonts. Demo: `data/outputs/demo_telugu/` (film, card, Telugu voice).
+- Web studio redesigned (dark, warm glow, sidebar, central create box that guesses the occasion from your words,
+  occasion cards in the chosen language). Text to video / Storyboard shown as "Soon".
+- Phase 10 part 1 (Docker files) committed; Linux guide + M&M guide still to write.
+
+**Open**
+- Native speakers should review the translations (pipeline/recipes/translations.yaml).
+- Sung songs in Indian languages: not yet (see DECISIONS #57). Owner can add royalty-free tracks to assets/music/<mood>/.
+
+---
+
 ## 2026-12-17 — Phase 9: Hardening
 
 **Done**

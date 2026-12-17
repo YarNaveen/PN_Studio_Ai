@@ -15,6 +15,7 @@ from pathlib import Path
 
 from pn_studio.core.config import get_settings
 from pn_studio.core.logging import setup_logging
+from pn_studio.pipeline.occasions import LANGUAGES
 
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 
@@ -181,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--title")
     p.add_argument("--names")
     p.add_argument("--date")
-    p.add_argument("--language", choices=["en", "hi", "both"], default="en")
+    p.add_argument("--language", choices=list(LANGUAGES), default="en", help="e.g. te, te+en, hi")
     p.add_argument("--duration", type=int, default=15)
     p.add_argument("--aspect", default="9:16", choices=["9:16", "16:9", "1:1"])
     p.add_argument("--engine", choices=["mock", "local_wangp"], default="local_wangp")

@@ -1,15 +1,19 @@
 @import "tailwindcss";
 
+/* Dark studio theme: warm glow (marigold → rose) over deep night. Token names are kept from the
+   first design so every page re-themes at once: paper = page background, ink = text. */
 @theme {
-  --font-sans: "Mukta", "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif;
-  --color-ink: #12282d;
-  --color-peacock: #0f5257;
-  --color-peacock-dark: #0a3b3f;
+  --font-sans:
+    "Mukta", "Nirmala UI", "Noto Sans Telugu", "Noto Sans Devanagari", system-ui, sans-serif;
+  --color-ink: #f4ede7;
+  --color-paper: #0e0b0c;
+  --color-panel: #161112;
+  --color-mist: #342a2b;
+  --color-slate: #ab9f99;
+  --color-peacock: #f07a5f; /* primary action: warm coral */
+  --color-peacock-dark: #f39a84;
   --color-marigold: #f0a202;
-  --color-rani: #b0186a;
-  --color-paper: #f5f8f7;
-  --color-mist: #d9e4e1;
-  --color-slate: #4f6468;
+  --color-rani: #ff6fae; /* AI label, readable on dark */
 }
 
 html {
@@ -17,6 +21,21 @@ html {
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  color-scheme: dark;
+}
+
+/* The one signature moment: a warm diya-like glow behind the top of every page. */
+.studio-glow {
+  background:
+    radial-gradient(60% 55% at 50% -5%, rgb(240 162 2 / 0.38), transparent 70%),
+    radial-gradient(45% 40% at 78% 8%, rgb(240 122 95 / 0.32), transparent 70%),
+    radial-gradient(40% 35% at 22% 12%, rgb(176 24 106 / 0.22), transparent 70%);
+}
+
+.glass {
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  backdrop-filter: blur(18px);
 }
 
 :focus-visible {

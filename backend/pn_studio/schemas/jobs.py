@@ -20,6 +20,7 @@ class TemplatesOut(BaseModel):
     durations: list[int]
     aspects: list[str]
     languages: list[str]
+    language_names: dict[str, str] = {}  # code -> name in its own script
     min_photos: int
     max_photos: int
     max_mb_per_photo: float

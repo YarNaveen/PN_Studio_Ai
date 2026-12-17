@@ -149,7 +149,7 @@ async def create_job(
     if occasion not in all_recipes():
         raise ValidationError("Please choose an occasion from the list.")
     if language not in LANGUAGES:
-        raise ValidationError("Language must be en, hi or both.")
+        raise ValidationError("Please choose one of the listed languages.")
     if duration not in DURATIONS:
         raise ValidationError("Duration must be 15, 30, 60 or 90 seconds.")
     if aspect not in ASPECTS:

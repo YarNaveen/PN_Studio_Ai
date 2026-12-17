@@ -10,7 +10,7 @@ from pn_studio.api.deps import get_app_settings, require_api_key
 from pn_studio.api.v1.jobs import DURATIONS
 from pn_studio.core.config import Settings
 from pn_studio.engines.base import ASPECTS
-from pn_studio.pipeline.occasions import LANGUAGES, all_recipes
+from pn_studio.pipeline.occasions import LANGUAGE_NAMES, LANGUAGES, all_recipes
 from pn_studio.schemas.jobs import OccasionOut, TemplatesOut
 
 router = APIRouter(tags=["templates"], dependencies=[Depends(require_api_key)])
@@ -27,6 +27,7 @@ def templates(settings: Annotated[Settings, Depends(get_app_settings)]) -> Templ
         durations=list(DURATIONS),
         aspects=list(ASPECTS),
         languages=list(LANGUAGES),
+        language_names=LANGUAGE_NAMES,
         min_photos=int(up["min_photos"]),
         max_photos=int(up["max_photos"]),
         max_mb_per_photo=float(up["max_mb_per_photo"]),

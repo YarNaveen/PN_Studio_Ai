@@ -11,7 +11,6 @@ const ASPECT_LABEL: Record<Aspect, string> = {
   "16:9": "Wide, for TV and YouTube",
   "1:1": "Square, for posts",
 };
-const LANG_LABEL: Record<Lang, string> = { en: "English", hi: "हिन्दी", both: "Both" };
 
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
@@ -40,13 +39,13 @@ export default function Create() {
 
   const [occasion, setOccasion] = useState(params.get("occasion") ?? "");
   const [photos, setPhotos] = useState<File[]>([]);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(params.get("title") ?? "");
   const [names, setNames] = useState("");
   const [date, setDate] = useState("");
-  const [language, setLanguage] = useState<Lang>("en");
+  const [language, setLanguage] = useState<Lang>(params.get("language") ?? "en");
   const [duration, setDuration] = useState(15);
   const [aspect, setAspect] = useState<Aspect>("9:16");
-  const [voiceover, setVoiceover] = useState(false);
+  const [voiceover, setVoiceover] = useState(params.get("voice") === "1");
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -204,25 +203,50 @@ export default function Create() {
                   maxLength={120}
                   onChange={(e) => set(e.target.value)}
                   placeholder={ph}
-                  className="rounded-lg border-2 border-mist bg-white px-3 py-2 text-lg focus:border-peacock focus:outline-none"
+                  className="rounded-lg border-2 border-mist bg-white/5 px-3 py-2 text-lg focus:border-peacock focus:outline-none"
                 />
               </label>
             ))}
             <div>
-              <span className="font-medium">Language of the titles</span>
-              <div className="mt-1 flex gap-2">
-                {t.languages.map((l) => (
-                  <button
-                    type="button"
-                    key={l}
-                    aria-pressed={language === l}
-                    onClick={() => setLanguage(l)}
-                    className={choice(language === l)}
-                  >
-                    {LANG_LABEL[l]}
-                  </button>
-                ))}
+              <span className="font-medium">Language of the titles and voice</span>
+              <div className="mt-1 flex flex-wrap gap-2">
+                {Object.entries(t.language_names).map(([code, name]) => {
+                  const main = language === "both" ? "hi" : language.split("+")[0];
+                  return (
+                    <button
+                      type="button"
+                      key={code}
+                      aria-pressed={main === code}
+                      onClick={() =>
+                        setLanguage(
+                          code === "en"
+                            ? "en"
+                            : language.includes("+") || language === "both"
+                              ? `${code}+en`
+                              : code,
+                        )
+                      }
+                      className={choice(main === code)}
+                    >
+                      {name}
+                    </button>
+                  );
+                })}
               </div>
+              {language !== "en" && (
+                <label className="mt-3 flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={language.includes("+") || language === "both"}
+                    onChange={(e) => {
+                      const main = language === "both" ? "hi" : language.split("+")[0];
+                      setLanguage(e.target.checked ? `${main}+en` : main);
+                    }}
+                    className="h-5 w-5 accent-peacock"
+                  />
+                  Also in English
+                </label>
+              )}
             </div>
           </div>
           <label className="mt-5 flex items-start gap-3 text-lg">
