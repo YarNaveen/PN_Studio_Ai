@@ -221,6 +221,18 @@ class LocalWanGPEngine(VideoEngine):
     def animate(
         self, image: Path, prompt: str, seconds: float, resolution: int, seed: int, out_path: Path
     ) -> Path:
+        return self.generate(prompt, image, seconds, resolution, seed, out_path)
+
+    def generate(
+        self,
+        prompt: str,
+        image: Path | None,
+        seconds: float,
+        resolution: int,
+        seed: int,
+        out_path: Path,
+    ) -> Path:
+        """image=None -> text-to-video ('T'); else the photo is frame 1 ('S')."""
         if not self.is_available():
             raise EngineError(f"WanGP is not installed at {self.cfg.root}")
         job_dir = self.work_dir / f"wangp_{uuid.uuid4().hex[:8]}"
@@ -233,8 +245,9 @@ class LocalWanGPEngine(VideoEngine):
             "settings": {
                 "model_type": self.cfg.model_type,
                 "prompt": prompt,
-                "image_prompt_type": "S",  # S = start image: the user's photo is frame 1
-                "image_start": str(image.resolve()),
+                # S = start image (the user's photo is frame 1), T = text only
+                "image_prompt_type": "S" if image is not None else "T",
+                **({"image_start": str(image.resolve())} if image is not None else {}),
                 "resolution": wangp_resolution(resolution, self.aspect),
                 "video_length": frames,
                 "num_inference_steps": self.cfg.steps,

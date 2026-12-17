@@ -118,10 +118,10 @@ def job_out(session: Session, job: Job, storage: Storage, settings: Settings) ->
     )
 
 
-def _clean_text(value: str, field: str) -> str:
+def _clean_text(value: str, field: str, max_len: int = MAX_TEXT) -> str:
     value = " ".join(value.split())  # no newlines / control chars in titles
-    if len(value) > MAX_TEXT:
-        raise ValidationError(f"{field} is too long (max {MAX_TEXT} characters).")
+    if len(value) > max_len:
+        raise ValidationError(f"{field} is too long (max {max_len} characters).")
     return value
 
 

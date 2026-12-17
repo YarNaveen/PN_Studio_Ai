@@ -10,6 +10,7 @@ Only ONE worker should run per GPU (6 GB VRAM = one AI job at a time).
 from __future__ import annotations
 
 import argparse
+import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -26,6 +27,8 @@ from pn_studio.db.models import Job, JobStatus, ModelRun, Render, utcnow
 from pn_studio.db.session import get_engine, init_db
 from pn_studio.engines import registry
 from pn_studio.engines.base import TemplateEngine, TTSEngine, VideoEngine
+from pn_studio.engines.mock_engine import MockVideoEngine
+from pn_studio.pipeline.cinematic import FilmSpec, Shot, make_film
 from pn_studio.pipeline.final import make_final
 from pn_studio.pipeline.job_input import JobInput
 from pn_studio.pipeline.preview import make_previews
@@ -37,6 +40,10 @@ from pn_studio.services.storage import Storage
 
 log = get_logger(__name__)
 CLEANUP_EVERY_S = 3600
+
+
+class CinematicUnavailable(PNStudioError):
+    user_message = "Cinematic videos need the AI engine, which isn't running right now."
 
 
 class JobCancelled(Exception):
@@ -109,6 +116,79 @@ class Worker:
             duration_s=round(probe_duration(path), 2),
             resolution=f"{info.get('width', '?')}x{info.get('height', '?')}",
         )
+
+    def _cinematic(self, job: Job, inp: JobInput) -> None:
+        """Cinematic mode: AI shots + camera moves + film look (pipeline/cinematic.py)."""
+        params = json.loads(job.params or "{}")
+        video = self.engines.video(self.settings, job.aspect)
+        if video is None or not video.is_available():
+            raise CinematicUnavailable("AI engine not installed")
+        photo = inp.photos[0] if inp.photos else None
+        seed = job.seed or 7
+        shots = [
+            Shot(
+                prompt=str(sh["prompt"]),
+                image=photo,
+                camera=str(sh["camera"]),
+                look=str(params.get("look", "blockbuster")),
+                seconds=float(params.get("seconds", 4.0)),
+                seed=seed + i,
+            )
+            for i, sh in enumerate(params.get("shots", []))
+        ]
+        spec = FilmSpec(
+            shots,
+            aspect=job.aspect,
+            height=int(self.settings.raw.get("cinematic", {}).get("height", 720)),
+            letterbox=bool(params.get("letterbox", True)),
+        )
+        guard = None
+        engine: VideoEngine = video
+        if photo is not None:
+            # Same face rule as family films: AI only when we can verify the face afterwards.
+            checker = self.engines.face_checker(self.settings)
+            if checker is not None and checker.available and checker.photo_has_face(photo):
+                fc = checker
+
+                def guard(p: Path, clip: Path) -> tuple[bool, float | None]:
+                    r = fc.check(p, clip)
+                    return r.passed, r.score
+
+            else:
+                log.info("cinematic: no verifiable face in the photo -> photo motion only")
+                engine = MockVideoEngine()
+
+        update = self._progress(job.id)
+        out = self.storage.job_dir("outputs", job.id) / "cinematic.mp4"
+        result = make_film(
+            engine,
+            spec,
+            self.storage.work_dir(job.id),
+            out,
+            progress=lambda i, n: update(
+                5 + int(85 * i / max(n, 1)), f"Filming shot {i + 1} of {n}..."
+            ),
+            face_guard=guard,
+            fallback=MockVideoEngine(),  # gentle zoom on the real photo
+        )
+        update(95, "Adding the film look...")
+        with Session(self.db) as s:
+            row = self._render_row(job.id, "final", result.video, str(params.get("look", "")))
+            row.ai_clips = result.ai_shots
+            row.ai_fallbacks = "; ".join(result.fallbacks)[:1000]
+            row.gpu_seconds = round(result.gpu_seconds, 1)
+            row.engine_used = f"cinematic:{engine.model_name}"
+            if result.face_scores:
+                row.face_score = round(min(result.face_scores), 3)
+            s.add(row)
+            fresh = job_service.get_job(s, job.id)
+            credits.settle(s, fresh, used=result.ai_shots > 0)
+            if fresh.status != JobStatus.CANCELLED:
+                fresh.status, fresh.progress = JobStatus.DONE, 100
+                fresh.progress_message = "Your cinematic video is ready!"
+                fresh.updated_at = utcnow()
+            s.add(fresh)
+            s.commit()
 
     def _job_input(self, s: Session, job: Job) -> JobInput:
         photos = [self.storage.abs(a.path) for a in job_service.photos_of(s, job.id)]
@@ -242,6 +322,8 @@ class Worker:
                 log.info("job start: %s (round %d)", job.status, job.preview_round)
                 if job.status == JobStatus.RENDERING_PREVIEW:
                     self._previews(job, inp)
+                elif job.status == JobStatus.RENDERING_FINAL and job.occasion == "cinematic":
+                    self._cinematic(job, inp)
                 elif job.status == JobStatus.RENDERING_FINAL:
                     self._final(job, inp)
                 log.info("job stage done in %.1f s", time.monotonic() - started)

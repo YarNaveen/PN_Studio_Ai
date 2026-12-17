@@ -149,6 +149,47 @@ def cmd_job(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_cinematic(args: argparse.Namespace) -> int:
+    """Cinematic shots from text (or a photo): AI clip + camera move + film look."""
+    import time
+
+    from pn_studio.engines import registry
+    from pn_studio.engines.mock_engine import MockVideoEngine
+    from pn_studio.pipeline.cinematic import FilmSpec, Shot, make_film
+
+    s = get_settings()
+    prompts = args.prompt
+    cameras = (args.camera * len(prompts))[: len(prompts)]
+    shots = [
+        Shot(
+            prompt=p,
+            image=Path(args.image) if args.image else None,
+            camera=cameras[i],
+            look=args.look,
+            seconds=args.seconds,
+            seed=(args.seed or 7) + i,
+        )
+        for i, p in enumerate(prompts)
+    ]
+    spec = FilmSpec(shots, aspect=args.aspect, height=args.height, letterbox=not args.no_bars)
+    engine = (
+        MockVideoEngine() if args.engine == "mock" else registry.video_engine(s, aspect=args.aspect)
+    )
+    out_dir = Path(args.out_dir)
+    start = time.monotonic()
+    result = make_film(
+        engine,
+        spec,
+        out_dir / "work",
+        out_dir / "cinematic.mp4",
+        progress=lambda i, n: print(f"[shot {i + 1}/{n}] rendering on the GPU..."),
+    )
+    print(f"Film: {result.video}  ({time.monotonic() - start:.0f}s)")
+    for p in result.prompts:
+        print("  prompt:", p)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     setup_logging(get_settings().path("logs"))
     parser = argparse.ArgumentParser(prog="pn_studio", description="PN Studio AI tools")
@@ -192,6 +233,20 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--voice", action="store_true", help="add a spoken greeting (Piper TTS)")
     p.add_argument("--out-dir", default=str(get_settings().path("outputs") / "cli"))
     p.set_defaults(func=cmd_job)
+
+    p = sub.add_parser("cinematic", help="cinematic shots from text or a photo")
+    p.add_argument("--prompt", nargs="+", required=True, help="one prompt per shot")
+    p.add_argument("--image", help="optional photo = first frame of every shot")
+    p.add_argument("--camera", nargs="+", default=["push_in"], help="preset per shot")
+    p.add_argument("--look", default="blockbuster")
+    p.add_argument("--aspect", default="16:9", choices=["9:16", "16:9", "1:1"])
+    p.add_argument("--seconds", type=float, default=4.0)
+    p.add_argument("--height", type=int, default=720, help="finished short side: 720 or 1080")
+    p.add_argument("--no-bars", action="store_true", help="no 2.39:1 letterbox bars")
+    p.add_argument("--engine", choices=["mock", "local_wangp"], default="local_wangp")
+    p.add_argument("--seed", type=int)
+    p.add_argument("--out-dir", default=str(get_settings().path("outputs") / "cinematic"))
+    p.set_defaults(func=cmd_cinematic)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

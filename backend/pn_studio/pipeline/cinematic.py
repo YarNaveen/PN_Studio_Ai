@@ -1,0 +1,276 @@
+"""Cinematic mode: text or photo -> short cinematic shots with camera moves and a film look.
+
+One shot = (prompt, optional photo, camera preset, look preset, aspect, seconds, seed).
+  1. The AI engine makes the raw clip (text-to-video, or photo = first frame).
+  2. Finishing (FFmpeg, free): upscale, colour grade, vignette, film grain, optional
+     2.39:1 letterbox bars.
+Several shots are joined with soft cross-fades into one film.
+
+Honest limits (docs/DECISIONS.md #58): on the 6 GB laptop the model is Wan2.2 TI2V 5B at
+480p, 3-5 s per shot. Bigger GPUs plug in the same way with bigger models (engine tiers).
+"""
+
+from __future__ import annotations
+
+import shutil
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from pn_studio.core.logging import get_logger
+from pn_studio.core.tools import probe_duration, run_ffmpeg
+from pn_studio.engines.base import VideoEngine
+
+log = get_logger(__name__)
+
+
+@dataclass(frozen=True)
+class Preset:
+    label: str
+    prompt: str  # words added to the AI prompt
+    grade: str = ""  # FFmpeg filters for the film look (looks only)
+
+
+CAMERAS: dict[str, Preset] = {
+    "static": Preset("Still camera", "locked-off static camera"),
+    "push_in": Preset("Push in", "slow cinematic dolly push-in toward the subject"),
+    "pull_out": Preset("Pull out", "slow dolly pull-back revealing the whole scene"),
+    "orbit_left": Preset("Orbit left", "camera slowly orbits around the subject to the left"),
+    "orbit_right": Preset("Orbit right", "camera slowly orbits around the subject to the right"),
+    "pan_left": Preset("Pan left", "smooth slow pan to the left"),
+    "pan_right": Preset("Pan right", "smooth slow pan to the right"),
+    "tilt_up": Preset("Tilt up", "slow tilt up"),
+    "crane_up": Preset("Crane up", "crane shot rising upward over the scene"),
+    "drone": Preset("Drone fly-over", "aerial drone shot gliding forward high above"),
+    "handheld": Preset("Handheld", "subtle handheld camera movement, documentary feel"),
+    "slow_motion": Preset("Slow motion", "slow motion, gentle graceful movement"),
+}
+
+LOOKS: dict[str, Preset] = {
+    "natural": Preset(
+        "Natural", "natural colours, soft daylight", "eq=contrast=1.04:saturation=1.05"
+    ),
+    "blockbuster": Preset(
+        "Blockbuster",
+        "cinematic teal and orange colour grade, dramatic lighting",
+        "colorbalance=rs=-0.05:bs=0.07:rh=0.08:bh=-0.07,eq=contrast=1.1:saturation=1.15",
+    ),
+    "warm_film": Preset(
+        "Warm film",
+        "warm golden hour light, shot on 35mm film",
+        "colorbalance=rm=0.05:bm=-0.05:rh=0.04:bh=-0.04,curves=preset=medium_contrast,"
+        "eq=saturation=1.08",
+    ),
+    "vintage": Preset(
+        "Vintage",
+        "vintage 1970s film look, faded colours",
+        "curves=preset=vintage,eq=saturation=0.85:contrast=0.97",
+    ),
+    "wedding": Preset(
+        "Wedding glow",
+        "soft romantic wedding film, warm glowing light, shallow depth of field",
+        "colorbalance=rh=0.05:bh=-0.02,curves=preset=lighter,eq=saturation=1.05",
+    ),
+    "festive": Preset(
+        "Festive bright",
+        "bright festive colours, sparkling lights, joyful atmosphere",
+        "eq=saturation=1.3:contrast=1.06:brightness=0.02",
+    ),
+    "noir": Preset(
+        "Black & white",
+        "black and white film, high contrast, moody light",
+        "hue=s=0,eq=contrast=1.18",
+    ),
+}
+
+# Soundtrack mood per look (engines/music.py: real track in assets/music/<mood>/ or generated).
+LOOK_MOOD = {
+    "natural": "calm",
+    "blockbuster": "festive",
+    "warm_film": "romantic",
+    "vintage": "nostalgic",
+    "wedding": "romantic",
+    "festive": "festive",
+    "noir": "nostalgic",
+}
+
+QUALITY_WORDS = "cinematic, highly detailed, sharp focus, smooth natural motion"
+FACE_WORDS = "same face and identity as the photo, faces unchanged, no extra people or hands"
+
+
+@dataclass
+class Shot:
+    prompt: str
+    image: Path | None = None
+    camera: str = "push_in"
+    look: str = "blockbuster"
+    seconds: float = 4.0
+    seed: int = 7
+
+
+@dataclass
+class FilmSpec:
+    shots: list[Shot]
+    aspect: str = "16:9"
+    height: int = 720  # finished size (short side); the AI works at 480 on the laptop
+    ai_resolution: int = 480
+    letterbox: bool = True  # 2.39:1 bars (only for 16:9)
+    grain: bool = True
+    music: Path | None = None
+    auto_music: bool = True  # pick a soundtrack from the look when `music` is None
+    extra: dict[str, str] = field(default_factory=dict)
+
+
+def build_prompt(shot: Shot) -> str:
+    cam = CAMERAS.get(shot.camera, CAMERAS["static"])
+    look = LOOKS.get(shot.look, LOOKS["natural"])
+    parts = [shot.prompt.strip().rstrip("."), cam.prompt, look.prompt, QUALITY_WORDS]
+    if shot.image is not None:
+        parts.append(FACE_WORDS)
+    return ". ".join(p for p in parts if p) + "."
+
+
+def _size(aspect: str, short: int) -> tuple[int, int]:
+    long_side = int(round(short * 16 / 9 / 2)) * 2
+    return {"9:16": (short, long_side), "1:1": (short, short)}.get(aspect, (long_side, short))
+
+
+def finish_filters(spec: FilmSpec, look: str) -> str:
+    """FFmpeg filter chain: upscale + grade + vignette + grain + letterbox."""
+    w, h = _size(spec.aspect, spec.height)
+    chain = [
+        f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos",
+        f"crop={w}:{h}",
+        "unsharp=5:5:0.6",
+    ]
+    grade = LOOKS.get(look, LOOKS["natural"]).grade
+    if grade:
+        chain.append(grade)
+    chain.append("vignette=PI/5")
+    if spec.grain:
+        chain.append("noise=alls=7:allf=t")
+    if spec.letterbox and spec.aspect == "16:9":
+        bar = max(0, int((h - w / 2.39) / 2))
+        chain.append(f"drawbox=x=0:y=0:w=iw:h={bar}:color=black:t=fill")
+        chain.append(f"drawbox=x=0:y=ih-{bar}:w=iw:h={bar}:color=black:t=fill")
+    chain += ["fps=24", "format=yuv420p"]
+    return ",".join(chain)
+
+
+def finish_shot(raw: Path, spec: FilmSpec, look: str, out: Path) -> Path:
+    run_ffmpeg(
+        [
+            "-i", str(raw),
+            "-vf", finish_filters(spec, look),
+            "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
+            str(out),
+        ],
+        timeout_s=600,
+    )  # fmt: skip
+    return out
+
+
+def join_shots(clips: list[Path], out: Path, music: Path | None, fade: float = 0.6) -> Path:
+    """Cross-fade the shots into one film; optional music with fade in/out."""
+    if len(clips) == 1 and music is None:
+        shutil.copyfile(clips[0], out)
+        return out
+    args: list[str] = []
+    for c in clips:
+        args += ["-i", str(c)]
+    durations = [probe_duration(c) for c in clips]
+    graph, last, offset = [], "[0:v]", 0.0
+    for i in range(1, len(clips)):
+        offset += durations[i - 1] - fade
+        tag = f"[v{i}]"
+        graph.append(f"{last}[{i}:v]xfade=transition=fade:duration={fade}:offset={offset:.3f}{tag}")
+        last = tag
+    total = sum(durations) - fade * (len(clips) - 1)
+    maps = ["-map", last if graph else "0:v"]
+    if music is not None:
+        args += ["-stream_loop", "-1", "-i", str(music)]
+        graph.append(
+            f"[{len(clips)}:a]atrim=0:{total:.3f},afade=t=in:d=1,"
+            f"afade=t=out:st={max(0.0, total - 1.5):.3f}:d=1.5,loudnorm=I=-16[aout]"
+        )
+        maps += ["-map", "[aout]", "-c:a", "aac", "-b:a", "160k"]
+    if graph:
+        args += ["-filter_complex", ";".join(graph)]
+    run_ffmpeg(
+        [*args, *maps, "-c:v", "libx264", "-crf", "18", "-t", f"{total:.3f}",
+         "-movflags", "+faststart", str(out)],
+        timeout_s=600,
+    )  # fmt: skip
+    return out
+
+
+@dataclass
+class FilmResult:
+    video: Path
+    shots: list[Path]
+    prompts: list[str]
+    ai_shots: int = 0
+    gpu_seconds: float = 0.0
+    face_scores: list[float] = field(default_factory=list)
+    fallbacks: list[str] = field(default_factory=list)
+
+
+# (photo, clip) -> (face kept?, similarity or None)
+FaceGuard = Callable[[Path, Path], tuple[bool, float | None]]
+
+
+def make_film(
+    engine: VideoEngine,
+    spec: FilmSpec,
+    work_dir: Path,
+    out: Path,
+    progress: Callable[[int, int], None] | None = None,
+    face_guard: FaceGuard | None = None,
+    fallback: VideoEngine | None = None,
+) -> FilmResult:
+    """Render every shot with the AI engine, finish it, then join them.
+
+    With a photo, `face_guard` checks the face stayed the same; if not, the shot is replaced
+    by a gentle photo move from `fallback` (faces stay real - golden rule 6)."""
+    work_dir.mkdir(parents=True, exist_ok=True)
+    finished: list[Path] = []
+    result = FilmResult(out, finished, [])
+    for i, shot in enumerate(spec.shots):
+        prompt = build_prompt(shot)
+        result.prompts.append(prompt)
+        log.info("cinematic shot %d/%d: %s", i + 1, len(spec.shots), prompt)
+        if progress is not None:
+            progress(i, len(spec.shots))
+        raw = engine.generate(
+            prompt=prompt,
+            image=shot.image,
+            seconds=shot.seconds,
+            resolution=spec.ai_resolution,
+            seed=shot.seed,
+            out_path=work_dir / f"raw_{i}.mp4",
+        )
+        run = getattr(engine, "last_run", None)
+        result.gpu_seconds += float(getattr(run, "gpu_seconds", 0.0) or 0.0)
+        result.ai_shots += 1
+        if shot.image is not None and face_guard is not None:
+            ok, score = face_guard(shot.image, raw)
+            if score is not None:
+                result.face_scores.append(score)
+            if not ok and fallback is not None:
+                result.fallbacks.append(f"shot {i + 1}: face changed -> photo motion")
+                result.ai_shots -= 1
+                raw = fallback.animate(
+                    shot.image, prompt, shot.seconds, spec.ai_resolution, shot.seed,
+                    work_dir / f"safe_{i}.mp4",
+                )  # fmt: skip
+        finished.append(finish_shot(raw, spec, shot.look, work_dir / f"shot_{i}.mp4"))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    music = spec.music
+    if music is None and spec.auto_music and spec.shots:
+        from pn_studio.engines.music import music_for
+
+        total = sum(s.seconds for s in spec.shots) + 1
+        mood = LOOK_MOOD.get(spec.shots[0].look, "calm")
+        music = music_for(mood, total, work_dir / "music", seed=spec.shots[0].seed)
+    join_shots(finished, out, music)
+    return result

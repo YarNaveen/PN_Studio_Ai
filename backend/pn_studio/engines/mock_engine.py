@@ -26,6 +26,27 @@ class MockVideoEngine(VideoEngine):
         self.calls: list[dict[str, object]] = []
         self.last_run: RunStats | None = None
 
+    def generate(
+        self,
+        prompt: str,
+        image: Path | None,
+        seconds: float,
+        resolution: int,
+        seed: int,
+        out_path: Path,
+    ) -> Path:
+        if image is not None:
+            return self.animate(image, prompt, seconds, resolution, seed, out_path)
+        self.calls.append({"image": None, "prompt": prompt, "seconds": seconds, "seed": seed})
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        run_ffmpeg(
+            ["-f", "lavfi", "-i", f"testsrc2=size=832x480:rate=24:duration={seconds}",
+             "-c:v", "libx264", "-pix_fmt", "yuv420p", str(out_path)],
+            timeout_s=120,
+        )  # fmt: skip
+        self.last_run = RunStats(self.name, self.model_name, seconds, 0.1, None, seed, True)
+        return out_path
+
     def animate(
         self, image: Path, prompt: str, seconds: float, resolution: int, seed: int, out_path: Path
     ) -> Path:

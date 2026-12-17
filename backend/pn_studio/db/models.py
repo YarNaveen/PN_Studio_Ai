@@ -77,6 +77,7 @@ class Job(SQLModel, table=True):
     voiceover: bool | None = None  # added in Phase 7 (nullable: added to existing tables)
     paid: bool | None = None  # Phase 8: True = AI motion with credits, no watermark
     credits_reserved: int | None = None
+    params: str | None = None  # JSON settings for non-occasion modes (cinematic)
     consent_at: datetime | None = None
     error_message: str | None = None
     created_at: datetime = Field(default_factory=utcnow, index=True)

@@ -87,6 +87,23 @@ class VideoEngine(ABC):
     ) -> Path:
         """Turn one photo into a short clip (photo = first frame). Returns the clip path."""
 
+    def generate(
+        self,
+        prompt: str,
+        image: Path | None,
+        seconds: float,
+        resolution: int,
+        seed: int,
+        out_path: Path,
+    ) -> Path:
+        """Cinematic mode: text-to-video (image=None) or photo-to-video. Engines that can't
+        do text-only raise EngineError."""
+        if image is None:
+            from pn_studio.core.errors import EngineError
+
+            raise EngineError(f"{self.name} cannot make video from text only")
+        return self.animate(image, prompt, seconds, resolution, seed, out_path)
+
     def is_available(self) -> bool:
         return True
 

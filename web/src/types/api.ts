@@ -124,3 +124,11 @@ export interface Health {
   gpu: { name: string; vram_total_mb: number; vram_free_mb: number } | null;
   queue_length: number;
 }
+
+export interface CinematicPresets {
+  cameras: { id: string; label: string }[];
+  looks: { id: string; label: string }[];
+  seconds: number[];
+  max_shots: number;
+  cost: number;
+}

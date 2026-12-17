@@ -1,5 +1,14 @@
 // Small fetch wrapper for /api/v1 (the Vite dev server proxies /api to FastAPI).
-import type { Health, Job, JobList, Me, Packs, Stats, Templates } from "../types/api";
+import type {
+  CinematicPresets,
+  Health,
+  Job,
+  JobList,
+  Me,
+  Packs,
+  Stats,
+  Templates,
+} from "../types/api";
 
 const BASE = "/api/v1";
 const KEY = import.meta.env.VITE_PN_API_KEY as string | undefined;
@@ -55,6 +64,8 @@ export const api = {
   health: () => request<Health>("/health"),
   templates: () => request<Templates>("/templates"),
   createJob: (form: FormData) => request<Job>("/jobs", { method: "POST", body: form }),
+  cinematicPresets: () => request<CinematicPresets>("/cinematic/presets"),
+  createCinematic: (form: FormData) => request<Job>("/cinematic", { method: "POST", body: form }),
   job: (id: string) => request<Job>(`/jobs/${encodeURIComponent(id)}`),
   jobs: (limit = 20, offset = 0) => request<JobList>(`/jobs?limit=${limit}&offset=${offset}`),
   choose: (id: string, option: "A" | "B", useCredits: boolean) =>

@@ -132,6 +132,9 @@ export default function Layout() {
           <SideLink to="/" icon="home" end>
             Home
           </SideLink>
+          <SideLink to="/cinematic" icon="film">
+            Cinematic
+          </SideLink>
           <SideLink to="/create" icon="create">
             Create
           </SideLink>
@@ -159,7 +162,9 @@ export default function Layout() {
           <ToolLink to="/create?card=1" icon="card">
             Greeting card
           </ToolLink>
-          <Soon icon="text">Text to video</Soon>
+          <ToolLink to="/cinematic" icon="text">
+            Cinematic video
+          </ToolLink>
           <Soon icon="story">Storyboard</Soon>
         </nav>
 

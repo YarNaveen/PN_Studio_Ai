@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.engine import Engine
 
 from pn_studio.api import middleware
-from pn_studio.api.v1 import admin, auth, files, health, jobs, templates
+from pn_studio.api.v1 import admin, auth, cinematic, files, health, jobs, templates
 from pn_studio.core.config import Settings, check_backends, get_settings
 from pn_studio.core.errors import ConflictError, NotFoundError, PNStudioError, ValidationError
 from pn_studio.core.logging import get_logger, setup_logging
@@ -62,6 +62,7 @@ def create_app(settings: Settings | None = None, db: Engine | None = None) -> Fa
         templates.router,
         auth.router,
         jobs.router,
+        cinematic.router,
         files.router,
         admin.router,
     ):
