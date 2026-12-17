@@ -75,9 +75,12 @@ def upload(client: TestClient, n: int = 2, **form: Any) -> Any:
 
 
 def mock_worker(s: Settings, db: Engine, **mock: int) -> Worker:
+    from tests.test_pipeline import SineTTS
+
     engines = Engines(
         video=lambda _s, _a: MockVideoEngine(**mock),
         face_checker=lambda _s: PassingFaceChecker(),  # type: ignore[arg-type,return-value]
+        tts=lambda _s: SineTTS(),  # type: ignore[arg-type,return-value]
     )
     return Worker(s, db, engines)
 
@@ -221,7 +224,7 @@ def test_full_flow_preview_reject_choose_final(env: tuple[TestClient, Settings, 
     assert client.post(f"/api/v1/jobs/{job_id}/reject", headers=H).status_code == 409
 
     # the job is closed after the failed 3rd round attempt; start a new one for the final
-    job_id = upload(client, n=2, aspect="1:1").json()["id"]
+    job_id = upload(client, n=2, aspect="1:1", voiceover="true").json()["id"]
     w.run_once()
     r = client.post(f"/api/v1/jobs/{job_id}/choose", json={"option": "B"}, headers=H).json()
     assert r["status"] == "queued_final"
@@ -233,6 +236,9 @@ def test_full_flow_preview_reject_choose_final(env: tuple[TestClient, Settings, 
     assert final["ai_generated"] is True and final["ai_clips"] == 1
     assert final["face_score"] == 0.8
     assert client.get(final["url"]).status_code == 200
+    assert job["voiceover"] is True and job["poster"] is not None
+    poster = client.get(job["poster"]["url"])
+    assert poster.status_code == 200 and poster.headers["content-type"] == "image/png"
 
     stats = client.get("/api/v1/admin/stats", headers=H).json()
     assert stats["renders_final"] == 1 and stats["ai_runs"] >= 1
@@ -277,3 +283,17 @@ def test_cleanup_deletes_old_job_files(env: tuple[TestClient, Settings, Engine])
     with Session(db) as session:
         job = session.get(Job, job_id)
         assert job is not None and job.status == JobStatus.EXPIRED
+
+
+def test_new_columns_are_added_to_old_tables(tmp_path: Path) -> None:
+    from sqlalchemy import inspect, text
+
+    from pn_studio.db.session import add_missing_columns
+
+    db = make_engine(f"sqlite:///{(tmp_path / 'old.db').as_posix()}")
+    with db.begin() as conn:  # an "old" pn_jobs without the Phase 7 column
+        conn.execute(text("CREATE TABLE pn_jobs (id VARCHAR PRIMARY KEY, occasion VARCHAR)"))
+    added = add_missing_columns(db)
+    assert "pn_jobs.voiceover" in added
+    assert "voiceover" in {c["name"] for c in inspect(db).get_columns("pn_jobs")}
+    assert add_missing_columns(db) == []  # second run: nothing to do

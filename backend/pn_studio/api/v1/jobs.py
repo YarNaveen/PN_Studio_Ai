@@ -61,6 +61,7 @@ def job_out(session: Session, job: Job, storage: Storage, settings: Settings) ->
         if r.kind == "preview" and r.preview_round == job.preview_round
     ]
     finals = [r for r in renders if r.kind == "final"]
+    posters = [r for r in renders if r.kind == "poster"]
     position = None
     if job.status in JobStatus.QUEUED:
         ahead = (
@@ -92,6 +93,8 @@ def job_out(session: Session, job: Job, storage: Storage, settings: Settings) ->
         queue_position=position,
         previews=previews,
         final=_render_out(finals[-1], storage, prefix) if finals else None,
+        poster=_render_out(posters[-1], storage, prefix) if posters else None,
+        voiceover=bool(job.voiceover),
         created_at=job.created_at,
         updated_at=job.updated_at,
     )
@@ -118,6 +121,7 @@ async def create_job(
     language: Annotated[str, Form()] = "en",
     duration: Annotated[int, Form()] = 15,
     aspect: Annotated[str, Form()] = "9:16",
+    voiceover: Annotated[bool, Form(description="Add a spoken greeting")] = False,
     auto_preview: Annotated[bool, Form()] = True,
 ) -> JobOut:
     up = settings.raw["uploads"]
@@ -141,6 +145,7 @@ async def create_job(
         language=language,
         duration=duration,
         aspect=aspect,
+        voiceover=voiceover,
         consent_at=utcnow(),
     )
     with job_context(job.id):

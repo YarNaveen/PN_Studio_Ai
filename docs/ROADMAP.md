@@ -88,9 +88,9 @@ Checkboxes here are the **source of truth** for progress. Tick only when done an
 - [x] Tag `v0.1.0`
 
 ## Phase 7 – Posters & voice
-- [ ] Greeting posters (local image model if VRAM allows, else Pillow)
-- [ ] Local TTS voice-over (English + Hindi)
-- [ ] Add to recipes
+- [x] Greeting posters (Pillow picture + FFmpeg text for correct Hindi; no image model — 6 GB VRAM is kept for video)
+- [x] Local TTS voice-over (English + Hindi, Piper on CPU, music ducked)
+- [x] Add to recipes (voice line = recipe title + names + outro; card from the recipe title)
 
 ## Phase 8 – Accounts & credits (no real payments)
 - [ ] User accounts (email+password; OTP later)

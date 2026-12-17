@@ -42,6 +42,7 @@ def assemble(
     watermark: str | None,
     made_with: str,
     metadata: dict[str, str] | None = None,
+    voiceover: Path | None = None,
 ) -> Path:
     short = duration_s <= 12
     spec = ReelSpec(
@@ -55,5 +56,6 @@ def assemble(
         outro=outro_card(job, recipe, made_with, 2.0 if short else 3.0),
         watermark=watermark,
         metadata=metadata or {},
+        voiceover=voiceover,
     )
     return engine.build_reel(spec)

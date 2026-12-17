@@ -72,6 +72,7 @@ class Job(SQLModel, table=True):
     chosen_option: str | None = None
     chosen_style: str | None = None
     seed: int | None = None
+    voiceover: bool | None = None  # added in Phase 7 (nullable: added to existing tables)
     consent_at: datetime | None = None
     error_message: str | None = None
     created_at: datetime = Field(default_factory=utcnow, index=True)
@@ -96,7 +97,7 @@ class Render(SQLModel, table=True):
 
     id: str = Field(default_factory=new_id, primary_key=True)
     job_id: str = Field(foreign_key="pn_jobs.id", index=True)
-    kind: str  # preview | final
+    kind: str  # preview | final | poster
     option: str | None = None  # A | B
     preview_round: int = 0
     style: str = ""

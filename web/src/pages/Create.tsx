@@ -44,6 +44,7 @@ export default function Create() {
   const [language, setLanguage] = useState<Lang>("en");
   const [duration, setDuration] = useState(15);
   const [aspect, setAspect] = useState<Aspect>("9:16");
+  const [voiceover, setVoiceover] = useState(false);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +94,7 @@ export default function Create() {
       language,
       duration: String(duration),
       aspect,
+      voiceover: String(voiceover),
       consent: "true",
     }).forEach(([k, v]) => form.append(k, v));
     try {
@@ -215,6 +217,21 @@ export default function Create() {
               </div>
             </div>
           </div>
+          <label className="mt-5 flex items-start gap-3 text-lg">
+            <input
+              type="checkbox"
+              checked={voiceover}
+              onChange={(e) => setVoiceover(e.target.checked)}
+              className="mt-1.5 h-5 w-5 accent-peacock"
+            />
+            <span>
+              Add a spoken greeting
+              <span className="block text-base text-slate">
+                A warm voice says the title and your names, in the language you picked. The music
+                gets quieter while it speaks.
+              </span>
+            </span>
+          </label>
         </Step>
 
         <Step n={4} title="Length and shape">

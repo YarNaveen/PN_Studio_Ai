@@ -135,3 +135,74 @@ def test_final_falls_back_when_ai_fails(tmp_path: Path) -> None:
     )
     assert res.ai_clips == 0 and len(res.fallbacks) == 2
     assert res.path.exists()  # the video is still made (Ken Burns)
+
+
+# ---------------- Phase 7: voice-over + posters ----------------
+class SineTTS:
+    """Fake TTS: a 1.5 s tone instead of speech (tests stay offline)."""
+
+    def __init__(self) -> None:
+        self.texts: list[tuple[str, str]] = []
+
+    def speak(self, text: str, language: str, voice: str | None, out_path: Path) -> Path:
+        from pn_studio.core.tools import run_ffmpeg
+
+        self.texts.append((language, text))
+        run_ffmpeg(["-f", "lavfi", "-i", "sine=f=440:d=1.5", str(out_path)], timeout_s=30)
+        return out_path
+
+
+def test_voice_script_uses_recipe_and_names() -> None:
+    from pn_studio.pipeline.voice import voice_script
+
+    job = JobInput(photos=[], occasion="diwali", names="the Sharma family")
+    r = get_recipe("diwali")
+    assert voice_script(job, r, "en").startswith("Happy Diwali. With love, from the Sharma family.")
+    hi = voice_script(job, r, "hi")
+    assert hi.startswith("शुभ दीपावली।") and "की ओर से" in hi
+
+
+@needs_ffmpeg
+def test_final_with_voice_both_languages_and_poster(tmp_path: Path) -> None:
+    photos = make_sample_photos(tmp_path / "in", 2)
+    job = JobInput(
+        photos=photos,
+        occasion="birthday",
+        duration_s=8,
+        aspect="1:1",
+        language="both",
+        voiceover=True,
+    )
+    presets, order = load_presets()
+    tts = SineTTS()
+    res = make_final(
+        TemplateFFmpegEngine(tmp_path / "t", tmp_path / "c"),
+        None,
+        None,
+        job,
+        "festive",
+        tmp_path / "final.mp4",
+        tmp_path / "work",
+        presets,
+        order,
+        height=240,
+        tts=tts,  # type: ignore[arg-type]
+        poster_path=tmp_path / "card.png",
+    )
+    assert res.voiceover is True and [lang for lang, _ in tts.texts] == ["hi", "en"]
+    assert res.poster is not None and res.poster.exists()
+    from PIL import Image
+
+    with Image.open(res.poster) as im:
+        assert im.size == (1080, 1350)
+
+
+def test_voice_failure_never_breaks(tmp_path: Path) -> None:
+    from pn_studio.pipeline.voice import make_voiceover
+
+    class BrokenTTS:
+        def speak(self, *a: object, **k: object) -> Path:
+            raise RuntimeError("no voice")
+
+    job = JobInput(photos=[], occasion="eid", voiceover=True)
+    assert make_voiceover(BrokenTTS(), job, get_recipe("eid"), tmp_path) is None  # type: ignore[arg-type]

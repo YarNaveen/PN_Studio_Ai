@@ -63,6 +63,8 @@ class JobOut(BaseModel):
     queue_position: int | None
     previews: list[RenderOut]  # current round only
     final: RenderOut | None
+    poster: RenderOut | None  # greeting card PNG, made with the final film
+    voiceover: bool
     created_at: datetime
     updated_at: datetime
 

@@ -4,6 +4,20 @@ Newest entry on top. Each entry: date, what was done, what's next, open issues.
 
 ---
 
+## 2026-12-17 — Phase 7 built: voice-over + greeting cards
+
+**Done**
+- Spoken greeting (optional): Piper TTS, English + Hindi (or both: Hindi, pause, English), music ducks under the voice. Voices download once (~60 MB each).
+- Greeting card PNG (1080x1350) with every final film: photo + title/names in English or Hindi.
+- Web: "Add a spoken greeting" option; card shown with a download link. API: `voiceover` form field, `poster` in job.
+- 55 tests; real Piper film made from the CLI (`--voice`).
+- Fixed: API + worker adding the same new column at the same moment (now safe).
+
+**Open**
+- Hindi voice licence is non-commercial (fine while free) — must change before paid launch (DECISIONS #45).
+
+---
+
 ## 2026-12-17 — Phase 2 done: first real AI clip on the RTX 3050
 
 **Done**

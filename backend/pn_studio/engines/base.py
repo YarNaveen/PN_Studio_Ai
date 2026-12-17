@@ -66,6 +66,8 @@ class ReelSpec:
     watermark: str | None = None
     music: Path | str | None = "auto"  # file path, "auto" (style mood), or None (silence)
     overlay: str | None = "auto"  # "auto" (style default), a kind name, or None
+    voiceover: Path | None = None  # speech audio (WAV/MP3); music is ducked under it
+    voice_start_s: float = 0.8
     metadata: dict[str, str] = field(default_factory=dict)
 
 

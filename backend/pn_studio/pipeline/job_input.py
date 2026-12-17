@@ -25,5 +25,6 @@ class JobInput:
     aspect: str = "9:16"
     seed: int | None = None
     motion_hint: str = ""
+    voiceover: bool = False  # spoken greeting (Piper TTS) under the music
     job_id: str = "local"
     extra: dict[str, str] = field(default_factory=dict)

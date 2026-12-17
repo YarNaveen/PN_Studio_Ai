@@ -207,7 +207,7 @@ class TemplateFFmpegEngine(TemplateEngine):
             )
         graph.append(f"[{last}]format=yuv420p{wm}[vout]")
 
-        # 4) audio
+        # 4) audio: music (or silence), optional voice-over with the music ducked under it
         audio_idx = len(units) + (1 if overlay_kind else 0)
         music_path = self._music(spec, style, total)
         if music_path is not None:
@@ -216,11 +216,25 @@ class TemplateFFmpegEngine(TemplateEngine):
             graph.append(
                 f"[{audio_idx}:a]atrim=0:{total:.3f},asetpts=PTS-STARTPTS,"
                 f"afade=t=in:d=1.5,afade=t=out:st={fade_out:.3f}:d=2.5,"
-                f"loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100[aout]"
+                f"aresample=44100,aformat=channel_layouts=stereo[mus]"
             )
         else:
             inputs += ["-f", "lavfi", "-t", f"{total:.3f}", "-i", "anullsrc=r=44100:cl=stereo"]
-            graph.append(f"[{audio_idx}:a]anull[aout]")
+            graph.append(f"[{audio_idx}:a]anull[mus]")
+        mix = "mus"
+        if spec.voiceover is not None:
+            inputs += ["-i", str(spec.voiceover)]
+            ms = int(spec.voice_start_s * 1000)
+            graph.append(
+                f"[{audio_idx + 1}:a]aresample=44100,aformat=channel_layouts=stereo,"
+                f"adelay={ms}|{ms},apad=whole_dur={total:.3f},volume=1.8,asplit=2[vo][vsc]"
+            )
+            graph.append(
+                "[mus][vsc]sidechaincompress=threshold=0.02:ratio=10:attack=30:release=500[duck]"
+            )
+            graph.append("[duck][vo]amix=inputs=2:duration=first:normalize=0[mixed]")
+            mix = "mixed"
+        graph.append(f"[{mix}]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100[aout]")
 
         script = work / "graph.txt"
         script.write_text(";\n".join(graph), encoding="utf-8")

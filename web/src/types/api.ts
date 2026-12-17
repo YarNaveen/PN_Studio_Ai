@@ -36,7 +36,7 @@ export interface Templates {
 
 export interface Render {
   id: string;
-  kind: "preview" | "final";
+  kind: "preview" | "final" | "poster";
   option: "A" | "B" | null;
   preview_round: number;
   style: string;
@@ -71,6 +71,8 @@ export interface Job {
   queue_position: number | null;
   previews: Render[];
   final: Render | null;
+  poster: Render | null;
+  voiceover: boolean;
   created_at: string;
   updated_at: string;
 }

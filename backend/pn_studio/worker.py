@@ -25,7 +25,7 @@ from pn_studio.core.tools import probe_duration, probe_video, run_ffmpeg
 from pn_studio.db.models import Job, JobStatus, ModelRun, Render, utcnow
 from pn_studio.db.session import get_engine, init_db
 from pn_studio.engines import registry
-from pn_studio.engines.base import TemplateEngine, VideoEngine
+from pn_studio.engines.base import TemplateEngine, TTSEngine, VideoEngine
 from pn_studio.pipeline.final import make_final
 from pn_studio.pipeline.job_input import JobInput
 from pn_studio.pipeline.preview import make_previews
@@ -51,6 +51,7 @@ class Engines:
         default=lambda s, aspect: registry.video_engine(s, aspect=aspect)
     )
     face_checker: Callable[[Settings], FaceChecker | None] = registry.face_checker
+    tts: Callable[[Settings], TTSEngine | None] = registry.tts_engine
 
 
 class Worker:
@@ -121,6 +122,7 @@ class Worker:
             aspect=job.aspect,
             seed=job.seed,
             job_id=job.id,
+            voiceover=bool(job.voiceover),
         )
 
     # ---------- the two stages ----------
@@ -156,7 +158,8 @@ class Worker:
             log.warning("video engine not available -> Ken Burns only")
             video = None
         style = job.chosen_style or "memories"
-        out = self.storage.job_dir("outputs", job.id) / f"final_{style}.mp4"
+        out_dir = self.storage.job_dir("outputs", job.id)
+        out = out_dir / f"final_{style}.mp4"
         result = make_final(
             self.engines.template(self.settings),
             video,
@@ -173,8 +176,22 @@ class Worker:
             require_face_check=bool(p.get("face_check_required", True)),
             made_with=p["outro_text"],
             progress=self._progress(job.id),
+            tts=self.engines.tts(self.settings) if job.voiceover else None,
+            voice_max_chars=int(self.settings.raw.get("tts", {}).get("max_chars", 220)),
+            poster_path=out_dir / "greeting_card.png",
         )
         with Session(self.db) as s:
+            if result.poster is not None:
+                s.add(
+                    Render(
+                        job_id=job.id,
+                        kind="poster",
+                        style=style,
+                        path=self.storage.rel(result.poster),
+                        thumbnail_path=self.storage.rel(result.poster),
+                        resolution="1080x1350",
+                    )
+                )
             row = self._render_row(job.id, "final", result.path, style)
             row.option = job.chosen_option
             row.ai_clips = result.ai_clips

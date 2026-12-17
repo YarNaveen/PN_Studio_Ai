@@ -167,6 +167,24 @@ export default function JobPage() {
                 : " Made with photo motion only, no AI changes."}{" "}
               Sharing to WhatsApp and the M&M app is coming soon.
             </p>
+            {job.poster?.url && (
+              <div className="mt-10">
+                <h2 className="text-2xl font-bold">Your greeting card</h2>
+                <p className="mt-1 text-slate">A still card to send on its own.</p>
+                <img
+                  src={job.poster.url}
+                  alt="Greeting card made from your first photo"
+                  className="mt-4 w-full max-w-xs rounded-lg"
+                />
+                <a
+                  href={job.poster.url}
+                  download={`pn-studio-${job.occasion}-card.png`}
+                  className="mt-3 inline-block font-bold text-peacock underline underline-offset-4 decoration-2 decoration-mist hover:decoration-marigold"
+                >
+                  Download card
+                </a>
+              </div>
+            )}
           </section>
         )}
 

@@ -31,7 +31,7 @@ engines:                     # which implementation each interface uses
   video: "local_wangp"       # local_wangp | mock | cloud_provider (disabled)
   template: "template_ffmpeg"
   image: "image_pillow"
-  tts: "none"
+  tts: "piper"               # piper (local, free) | none
   cloud_provider_enabled: false
 
 wangp:                       # local AI engine (Phase 2/3)
@@ -66,6 +66,12 @@ pipeline:
 retention:
   delete_after_days_dev: 7
   delete_after_days_prod: 30
+
+tts:                         # voice-over (Phase 7). Piper runs on the CPU.
+  voices:
+    en: "en_GB-alba-medium"          # CC BY 4.0 - OK for commercial use with credit
+    hi: "hi_IN-priyamvada-medium"    # CC BY-NC-SA 4.0 - NON-commercial: replace before paid launch
+  max_chars: 220
 
 models_dir: "data/models"    # face-check models etc. (git-ignored)
 

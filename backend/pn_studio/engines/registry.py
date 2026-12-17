@@ -8,7 +8,7 @@ import yaml
 
 from pn_studio.core.config import Settings
 from pn_studio.core.paths import PRESETS_FILE, resolve
-from pn_studio.engines.base import VideoEngine
+from pn_studio.engines.base import TTSEngine, VideoEngine
 from pn_studio.engines.cloud_provider import CloudVideoEngine
 from pn_studio.engines.local_wangp import LocalWanGPEngine, WanGPConfig
 from pn_studio.engines.mock_engine import MockVideoEngine
@@ -49,3 +49,14 @@ def face_checker(settings: Settings) -> FaceChecker:
         resolve(settings.raw.get("models_dir", "data/models")),
         float(settings.raw["pipeline"]["face_similarity_threshold"]),
     )
+
+
+def tts_engine(settings: Settings) -> TTSEngine | None:
+    """Piper voice-over engine, or None when switched off / not installed."""
+    if settings.raw["engines"].get("tts", "none") != "piper":
+        return None
+    from pn_studio.engines.tts_piper import PiperTTSEngine
+
+    voices = dict(settings.raw.get("tts", {}).get("voices", {}))
+    engine = PiperTTSEngine(resolve(settings.raw.get("models_dir", "data/models")), voices)
+    return engine if engine.is_available() else None

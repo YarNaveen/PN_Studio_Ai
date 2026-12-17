@@ -91,6 +91,7 @@ def cmd_job(args: argparse.Namespace) -> int:
         duration_s=args.duration,
         aspect=args.aspect,
         seed=args.seed,
+        voiceover=args.voice,
     )
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -133,9 +134,15 @@ def cmd_job(args: argparse.Namespace) -> int:
         face_retry_max=int(p["face_retry_max"]),
         require_face_check=bool(p.get("face_check_required", True)),
         progress=show,
+        tts=registry.tts_engine(s) if args.voice else None,
+        poster_path=out_dir / "greeting_card.png",
     )
     print(f"Final video: {result.path}")
-    print(f"AI clips: {result.ai_clips}  GPU seconds: {result.gpu_seconds}")
+    print(
+        f"AI clips: {result.ai_clips}  GPU seconds: {result.gpu_seconds}  voice: {result.voiceover}"
+    )
+    if result.poster:
+        print(f"Greeting card: {result.poster}")
     for f in result.fallbacks:
         print(f"  fallback -> {f}")
     return 0
@@ -181,6 +188,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--preset", default="dev", help="AI quality preset: final|dev|safe")
     p.add_argument("--ai-clips", type=int, help="override max AI clips (0 = none)")
     p.add_argument("--seed", type=int)
+    p.add_argument("--voice", action="store_true", help="add a spoken greeting (Piper TTS)")
     p.add_argument("--out-dir", default=str(get_settings().path("outputs") / "cli"))
     p.set_defaults(func=cmd_job)
 

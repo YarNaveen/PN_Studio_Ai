@@ -73,7 +73,39 @@ def init_db(engine: Engine) -> None:
     from pn_studio.db import models
 
     SQLModel.metadata.create_all(engine)
+    add_missing_columns(engine)
     if engine.dialect.name == "postgresql":
         with engine.begin() as conn:
             for table in models.ALL_TABLES:
                 conn.execute(text(f'ALTER TABLE "{table}" ENABLE ROW LEVEL SECURITY'))
+
+
+def add_missing_columns(engine: Engine) -> list[str]:
+    """Tiny additive migration: new nullable model fields get added to existing tables.
+    (Columns are never renamed or dropped here - use a real migration tool for that.)"""
+    from sqlalchemy import inspect
+
+    added: list[str] = []
+    insp = inspect(engine)
+    for table in SQLModel.metadata.sorted_tables:
+        if not insp.has_table(table.name):
+            continue
+        have = {c["name"] for c in insp.get_columns(table.name)}
+        for col in table.columns:
+            if col.name in have:
+                continue
+            col_type = col.type.compile(dialect=engine.dialect)
+            try:
+                with engine.begin() as conn:
+                    conn.execute(
+                        text(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {col_type}')
+                    )
+            except Exception:
+                # API and worker start together: the other one may have just added it.
+                fresh = {c["name"] for c in inspect(engine).get_columns(table.name)}
+                if col.name in fresh:
+                    continue
+                raise
+            added.append(f"{table.name}.{col.name}")
+            log.info("database: added column %s.%s", table.name, col.name)
+    return added
