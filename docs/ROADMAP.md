@@ -23,21 +23,21 @@ Checkboxes here are the **source of truth** for progress. Tick only when done an
 - [x] Supabase connection verified (project cqkijgbfvoomnwhebhdq, `/health` shows postgres ok)
 - [x] First commit and push to GitHub (branch `phase-0-foundation`)
 
-## Phase 1 – Template video engine (non-AI)
-- [ ] `engines/template_ffmpeg.py`: Ken Burns zoom/pan
-- [ ] Crossfades / transitions
-- [ ] Blurred-background fit for mixed portrait/landscape photos
-- [ ] Title and outro cards
-- [ ] Text with Devanagari (Hindi) support
-- [ ] Colour grades (LUTs / FFmpeg filters)
-- [ ] Overlays (petals, sparkles, diyas, confetti)
-- [ ] Watermark
-- [ ] Music with fades + loudness normalisation; silent-track fallback
-- [ ] 3 styles: Romantic, Festive, Memories
-- [ ] Aspect ratios 9:16, 16:9, 1:1; durations 15/30/60/90 s
-- [ ] `scripts/make_sample_photos.py` (no real people)
-- [ ] CLI to build a reel from a folder of photos
-- [ ] Tests with sample images
+## Phase 1 – Template video engine (non-AI) ✅
+- [x] `engines/template_ffmpeg.py`: Ken Burns zoom/pan (zoom-in, pan, zoom-out rotation; 2x source to avoid jitter)
+- [x] Crossfades / transitions (per-style xfade list)
+- [x] Blurred-background fit for mixed portrait/landscape photos (`engines/photo_prep.py`)
+- [x] Title and outro cards
+- [x] Text with Devanagari (Hindi) support (FFmpeg drawtext + HarfBuzz; Nirmala UI on Windows, Noto on Linux)
+- [x] Colour grades (FFmpeg filters per style)
+- [x] Overlays: petals, sparkles, confetti, dust, bokeh, diyas (self-made with Pillow, cached)
+- [x] Watermark
+- [x] Music with fades + loudness normalisation; original synthesised tracks per mood; silent fallback
+- [x] Styles: Romantic, Festive, Memories (+ Elegant, Tribute)
+- [x] Aspect ratios 9:16, 16:9, 1:1; any duration (15/30/60/90 s)
+- [x] `scripts/make_sample_photos.py` (no real people)
+- [x] CLI: `python -m pn_studio.cli reel ...`
+- [x] Tests with sample images (CI installs FFmpeg + Noto fonts)
 
 ## Phase 2 – Local AI engine setup
 - [ ] Read WanGP README/INSTALLATION docs

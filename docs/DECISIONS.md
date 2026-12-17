@@ -26,3 +26,9 @@ Format: **date — decision** · reason · alternatives considered.
 | 20 | 2026-12-16 | SQLAlchemy installed **without compiled extensions** on Windows | Windows App Control blocks its unsigned `.pyd` files; pure-Python mode has the same features | Asking IT to allow-list the files |
 | 21 | 2026-12-16 | pip uses the **Windows certificate store** (`truststore`) | This network inspects HTTPS; default pip certs fail. Keeps full TLS verification | Disabling SSL verification (unsafe) |
 | 22 | 2026-12-17 | Switch Supabase to a **new free account/project** `cqkijgbfvoomnwhebhdq` (West EU) | Owner wants a fresh free-tier quota for this project | Keep old project `hhospswzobkmlacvcvlz` |
+| 23 | 2026-12-17 | Owner: build all phases **without waiting for OK**; only stop for sign-ins | Faster progress | Phase-by-phase approval |
+| 24 | 2026-12-17 | Titles drawn with **FFmpeg drawtext (HarfBuzz)**, not Pillow | Pillow here has no libraqm → Devanagari would render broken; drawtext shapes it correctly | Pillow + raqm (not available on Windows wheels) |
+| 25 | 2026-12-17 | Fonts: `assets/fonts/` first, else system fonts (Nirmala UI / Georgia on Windows, Noto in Linux/CI) | Free, nothing to download or license | Bundling Google Fonts now |
+| 26 | 2026-12-17 | Music: tracks from `assets/music/<mood>/` if present, else **original synthesised pads** (FFmpeg aevalsrc) | Free and licence-safe; real royalty-free tracks can be added any time | Downloading stock music |
+| 27 | 2026-12-17 | Overlays generated with Pillow (petals, sparkles, confetti, dust, bokeh, diyas), cached as PNG .mov | No asset licences needed | Downloaded overlay packs |
+| 28 | 2026-12-17 | Whole reel rendered in **one FFmpeg command** (filtergraph script via `-/filter_complex`) | Fast (15 s reel ≈ 13 s at 480p), no intermediate re-encodes | Per-clip renders + concat |

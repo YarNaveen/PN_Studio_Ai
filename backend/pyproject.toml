@@ -16,6 +16,7 @@ dependencies = [
   "sqlmodel>=0.0.21",
   "psycopg[binary]>=3.2",   # Postgres driver for Supabase
   "pyyaml>=6.0",
+  "pillow>=10.4",
 ]
 
 [project.optional-dependencies]

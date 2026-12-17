@@ -39,9 +39,7 @@ def set_env_value(text: str, key: str, value: str) -> str:
 
 def main() -> int:
     if not ENV.exists():
-        ENV.write_text(
-            (ROOT / ".env.example").read_text(encoding="utf-8"), encoding="utf-8"
-        )
+        ENV.write_text((ROOT / ".env.example").read_text(encoding="utf-8"), encoding="utf-8")
 
     raw = (
         input(
@@ -57,17 +55,13 @@ def main() -> int:
         raw,
     )
     if not m:
-        print(
-            "That doesn't look like a postgresql://... connection string. Nothing changed."
-        )
+        print("That doesn't look like a postgresql://... connection string. Nothing changed.")
         return 1
     user, host = m.group(1), m.group(2)
     port = int(m.group(3) or 5432)
     db = m.group(4) or "postgres"
     if "pooler.supabase.com" not in host:
-        print(
-            "Warning: this is not a pooler address. Use 'Session pooler' (works on IPv4)."
-        )
+        print("Warning: this is not a pooler address. Use 'Session pooler' (works on IPv4).")
 
     pw = getpass.getpass("Database password (typing is hidden): ").strip()
     if not pw:
@@ -79,9 +73,7 @@ def main() -> int:
     text = set_env_value(text, "DATABASE_URL", url)
     # Project ref is the part after "postgres." in the pooler user name.
     if user.startswith("postgres."):
-        text = set_env_value(
-            text, "SUPABASE_URL", f"https://{user.split('.', 1)[1]}.supabase.co"
-        )
+        text = set_env_value(text, "SUPABASE_URL", f"https://{user.split('.', 1)[1]}.supabase.co")
     ENV.write_text(text, encoding="utf-8")
     print("Saved to .env. Testing the connection...")
 
@@ -94,9 +86,7 @@ def main() -> int:
         print("SUCCESS: connected to Supabase.")
         return 0
     print(f"FAILED to connect ({err}). Check the password, or reset it in Supabase:")
-    print(
-        "  Project Settings -> Database -> Reset database password, then run this again."
-    )
+    print("  Project Settings -> Database -> Reset database password, then run this again.")
     return 1
 
 

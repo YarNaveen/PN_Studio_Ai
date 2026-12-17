@@ -18,7 +18,8 @@ memory films (60–90 s), posters/cards, and later talking photos / voice messag
 - Target: Indian families first (Hindi + English), then global.
 
 ## Golden rules (short form — full list in docs/BLUEPRINT.md §3)
-1. One phase at a time. Plan → ask OK → build → run + test → update docs → commit/push → STOP with a "How to test" checklist.
+1. One phase at a time: plan → build → run + test → update docs → commit/push → short "How to test" summary.
+   **Owner (2026-12-17): build ALL phases without waiting for OK.** Only stop when the owner must sign in somewhere (give the link).
 2. Explain every terminal command in one line. PowerShell syntax for the user. Never delete outside the project. Ask before system-wide installs.
 3. Simple readable code, comments, type hints, small files. Keep swap-able interfaces (engines, storage, queue, payments).
 4. Config not hard-coding: `config/settings.yaml` + `.env` (secrets). Keep `.env.example` current.
@@ -64,7 +65,7 @@ docker/             later
 ```
 
 ## Current phase
-**Phase 0 – Foundation** — built on branch `phase-0-foundation`, Supabase connected; waiting for owner's OK to merge.
+**Phase 0 ✅, Phase 1 ✅ (template engine).** Building Phase 2 (WanGP AI engine).
 Next: Phase 1 – Template video engine. See `docs/ROADMAP.md` and `docs/PROGRESS.md`.
 
 ## How to resume a session

@@ -4,6 +4,19 @@ Newest entry on top. Each entry: date, what was done, what's next, open issues.
 
 ---
 
+## 2026-12-17 — Phase 1 built: template video engine
+
+**Done**
+- Template engine (FFmpeg): Ken Burns, crossfades, blurred-background fit, title/outro cards (English + Hindi), 5 styles, 6 overlays, watermark, music + loudnorm.
+- CLI `python -m pn_studio.cli reel` and `samples`. 6 style/aspect/overlay combos rendered OK.
+- 15 s 9:16 480p reel renders in ~13 s on the laptop (CPU only, GPU untouched).
+- 16 tests pass; ruff + mypy clean; CI now installs FFmpeg + Noto fonts.
+
+**Known limits**
+- Synthesised music is simple; add real royalty-free tracks to `assets/music/<mood>/` for nicer sound.
+
+---
+
 ## 2026-12-17 — Session 2: Supabase connected
 
 **Done**

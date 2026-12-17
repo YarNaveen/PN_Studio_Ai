@@ -20,9 +20,7 @@ OK, WARN, BAD = "OK  ", "WARN", "MISS"
 def run(cmd: list[str]) -> str | None:
     """Run a command and return its first output line, or None if it fails."""
     try:
-        out = subprocess.run(
-            cmd, check=False, capture_output=True, text=True, timeout=15
-        )
+        out = subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=15)
     except (OSError, subprocess.SubprocessError):
         return None
     text = (out.stdout or out.stderr).strip()
@@ -177,9 +175,7 @@ def main() -> int:
         add(
             OK if has_db else WARN,
             ".env",
-            "DATABASE_URL set (Supabase)"
-            if has_db
-            else "DATABASE_URL empty -> using local SQLite",
+            "DATABASE_URL set (Supabase)" if has_db else "DATABASE_URL empty -> using local SQLite",
         )
 
     print("\nPN Studio AI - system check\n" + "-" * 70)
@@ -187,11 +183,7 @@ def main() -> int:
         print(f"[{status}] {item:<18} {detail}")
     missing = sum(1 for r in rows if r[0] == BAD)
     print("-" * 70)
-    print(
-        "All required tools found."
-        if not missing
-        else f"{missing} item(s) missing - see above."
-    )
+    print("All required tools found." if not missing else f"{missing} item(s) missing - see above.")
     return 1 if missing else 0
 
 
