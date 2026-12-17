@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.engine import Engine
 
+from pn_studio.api import middleware
 from pn_studio.api.v1 import admin, auth, files, health, jobs, templates
 from pn_studio.core.config import Settings, get_settings
 from pn_studio.core.errors import ConflictError, NotFoundError, PNStudioError, ValidationError
@@ -36,6 +37,16 @@ def create_app(settings: Settings | None = None, db: Engine | None = None) -> Fa
         allow_origins=s.cors_origins,
         allow_methods=["GET", "POST"],
         allow_headers=["X-API-Key", "Content-Type", "Authorization"],
+    )
+
+    up = s.raw["uploads"]
+    middleware.install(
+        app,
+        s.api_prefix,
+        max_body_mb=float(up["max_photos"]) * float(up["max_mb_per_photo"]) + 5,
+        limiter=middleware.RateLimiter(
+            [] if not s.raw["api"].get("rate_limits", True) else middleware.DEFAULT_RULES
+        ),
     )
 
     @app.exception_handler(PNStudioError)

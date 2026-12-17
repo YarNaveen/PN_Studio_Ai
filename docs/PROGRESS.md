@@ -4,6 +4,22 @@ Newest entry on top. Each entry: date, what was done, what's next, open issues.
 
 ---
 
+## 2026-12-17 — Phase 9: Hardening
+
+**Done**
+- API: per-IP rate limits (login 10/min, register 5/10 min, uploads+actions 20/min), `X-Request-ID`, security headers,
+  413 for too-big uploads, friendly 500 with a reference id (`api/middleware.py`). Switch: `api.rate_limits`.
+- GPU: persistent WanGP server (`wangp_runner.py --serve`, `WanGPServer`): crash → restart, timeout → kill, idle → stop.
+  Measured 156 s first clip, 128 s next clip. Fixed App Control blocking WanGP's new allocator DLL (`--vram-allocator default`).
+- Tests: WanGP server protocol (fake runner), rate limits/headers/413, registry, CLI. 80%+ coverage (`pytest --cov`);
+  uncovered code needs real models (face check, Piper, WanGP runner) → covered by `@pytest.mark.gpu`/manual runs.
+- TROUBLESHOOTING.md: all real problems so far.
+
+**Next**
+- Phase 10: Docker + Linux GPU guide, config switches, M&M integration guide.
+
+---
+
 ## 2026-12-17 — Phase 8 built: accounts + credits (mock payments)
 
 **Done**

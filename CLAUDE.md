@@ -65,8 +65,9 @@ docker/             later
 ```
 
 ## Current phase
-**Phases 0–6 ✅ (v0.1.0):** template engine, WanGP AI engine (tested on GPU), engine layer, pipeline, API + Supabase + worker, web studio. Next: Phase 7 (posters + voice).
-Next: Phase 1 – Template video engine. See `docs/ROADMAP.md` and `docs/PROGRESS.md`.
+**Phases 0–9 ✅:** template engine, WanGP AI engine (GPU-tested, warm server), pipeline, API + Supabase + worker,
+web studio, voice + greeting cards, accounts + credits (mock purchases), hardening. Next: Phase 10 (deployment prep).
+See `docs/ROADMAP.md` and `docs/PROGRESS.md`.
 
 ## How to resume a session
 1. Read this file, `docs/ROADMAP.md`, `docs/PROGRESS.md`, and run `git status` + `git log -10`.

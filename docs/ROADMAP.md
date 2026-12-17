@@ -100,12 +100,12 @@ Checkboxes here are the **source of truth** for progress. Tick only when done an
 - [x] Admin page updates
 
 ## Phase 9 – Hardening
-- [ ] Error handling everywhere
-- [ ] Rate limits
-- [ ] Full service test coverage
-- [ ] GPU performance tuning
-- [ ] TROUBLESHOOTING.md complete
-- [ ] `/review` pass
+- [x] Error handling everywhere
+- [x] Rate limits
+- [x] Full service test coverage
+- [x] GPU performance tuning
+- [x] TROUBLESHOOTING.md complete
+- [x] `/review` pass
 
 ## Phase 10 – Deployment prep
 - [ ] Dockerfiles + docker-compose (backend, GPU worker, web, nginx)

@@ -299,3 +299,31 @@ def test_new_columns_are_added_to_old_tables(tmp_path: Path) -> None:
     assert "pn_jobs.voiceover" in added
     assert "voiceover" in {c["name"] for c in inspect(db).get_columns("pn_jobs")}
     assert add_missing_columns(db) == []  # second run: nothing to do
+
+
+def test_rate_limit_and_security_headers(tmp_path: Path) -> None:
+    from pn_studio.api.middleware import RateLimiter
+
+    rl = RateLimiter([("/auth/login", "POST", 2, 60), ("", "*", 100, 60)])
+    assert rl.check("1.2.3.4", "/auth/login", "POST") is None
+    assert rl.check("1.2.3.4", "/auth/login", "POST") is None
+    assert rl.check("1.2.3.4", "/auth/login", "POST") is not None  # 3rd within a minute
+    assert rl.check("5.6.7.8", "/auth/login", "POST") is None  # other people unaffected
+    assert rl.check("1.2.3.4", "/jobs", "GET") is None
+
+    s = make_settings(tmp_path)
+    client = TestClient(create_app(s, make_engine(s.database_url)))
+    r = client.get("/api/v1/health")
+    assert r.headers["X-Content-Type-Options"] == "nosniff" and r.headers["X-Request-ID"]
+    big = client.post("/api/v1/jobs", headers={**H, "Content-Length": str(10**10)}, content=b"x")
+    assert big.status_code == 413
+
+
+def test_login_is_rate_limited(tmp_path: Path) -> None:
+    s = make_settings(tmp_path)
+    db = make_engine(s.database_url)
+    init_db(db)
+    client = TestClient(create_app(s, db))
+    body = {"email": "x@example.com", "password": "wrong wrong"}
+    codes = [client.post("/api/v1/auth/login", json=body, headers=H).status_code for _ in range(12)]
+    assert codes[:10] == [401] * 10 and codes[10] == 429

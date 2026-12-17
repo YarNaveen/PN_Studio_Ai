@@ -9,6 +9,7 @@ api:
   port: 8000
   prefix: "/api/v1"
   cors_origins: ["http://localhost:5173", "http://127.0.0.1:5173"]
+  rate_limits: true          # per-IP limits (login 10/min, register 5/10 min, uploads 20/min, ...)
 
 paths:                       # relative to the project root
   data: "data"
@@ -41,7 +42,10 @@ wangp:                       # local AI engine (Phase 2/3)
   attention: "sdpa"          # no extra kernels needed (sage/flash skipped on Windows)
   fps: 24
   timeout_s: 1800
-  extra_cli_args: ["--perc-reserved-mem-max", "0.25"]   # don't pin too much of the 24 GB RAM
+  # --vram-allocator default: WanGP's own allocator DLL is blocked by Windows App Control
+  extra_cli_args: ["--perc-reserved-mem-max", "0.25", "--vram-allocator", "default"]
+  persistent: true           # one warm WanGP process: 1st clip ~155 s, next clips ~128 s (RTX 3050)
+  idle_shutdown_s: 600       # free the RAM/VRAM after 10 min without AI work
 
 gpu:
   max_concurrent_jobs: 1     # never run two GPU jobs together

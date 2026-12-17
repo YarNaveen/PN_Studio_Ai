@@ -2,15 +2,24 @@
 
 WanGP lives in engine/Wan2GP with its OWN venv (different PyTorch/CUDA versions than our
 backend), so we call it as a subprocess with that venv's python and `wangp_runner.py`.
+
+Speed: loading the models takes ~2.5 minutes, making a 3 s clip only ~40 s. So by default a
+"server" subprocess stays alive with the models loaded (`persistent: true`) and is stopped
+after `idle_shutdown_s` without work, to give the laptop its RAM back.
 """
 
 from __future__ import annotations
 
+import atexit
+import collections
 import json
+import queue
 import re
 import shutil
 import subprocess
 import sys
+import threading
+import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -49,6 +58,12 @@ class WanGPConfig:
     fps: int = 24
     timeout_s: float = 1800
     extra_cli_args: tuple[str, ...] = ()
+    persistent: bool = True  # keep models loaded between clips
+    idle_shutdown_s: float = 600
+
+    @property
+    def cli_args(self) -> list[str]:
+        return ["--attention", self.attention, "--profile", self.profile, *self.extra_cli_args]
 
     @property
     def python(self) -> Path:
@@ -64,6 +79,130 @@ def wangp_resolution(resolution: int, aspect: str) -> str:
     if aspect == "1:1":
         return f"{resolution}x{resolution}"
     return f"{long_side}x{resolution}"
+
+
+class WanGPServer:
+    """A long-lived wangp_runner.py --serve process. One per config (one GPU, one worker)."""
+
+    def __init__(self, cfg: WanGPConfig, work_dir: Path) -> None:
+        self.cfg = cfg
+        self.work_dir = work_dir
+        self.proc: subprocess.Popen[str] | None = None
+        self.lines: queue.Queue[str | None] = queue.Queue()
+        self.log_tail: collections.deque[str] = collections.deque(maxlen=400)
+        self.lock = threading.Lock()
+        self.last_used = time.monotonic()
+        self._timer: threading.Timer | None = None
+
+    def _start(self) -> None:
+        out_dir = self.work_dir / "wangp_serve"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        init = out_dir / "init.json"
+        init.write_text(
+            json.dumps({"output_dir": str(out_dir / "out"), "cli_args": self.cfg.cli_args}),
+            encoding="utf-8",
+        )
+        log.info("starting WanGP server (models load on the first clip)")
+        self.proc = subprocess.Popen(
+            [str(self.cfg.python), str(RUNNER), "--serve", str(init)],
+            cwd=self.cfg.root,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+        )
+        self.lines = queue.Queue()
+        threading.Thread(target=self._read, args=(self.proc, self.lines), daemon=True).start()
+
+    def _read(self, proc: subprocess.Popen[str], q: queue.Queue[str | None]) -> None:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            q.put(line.rstrip("\n"))
+        q.put(None)  # process ended
+
+    def alive(self) -> bool:
+        return self.proc is not None and self.proc.poll() is None
+
+    def stop(self) -> None:
+        proc, self.proc = self.proc, None
+        if proc is None:
+            return
+        try:
+            if proc.poll() is None and proc.stdin:
+                proc.stdin.write("quit\n")
+                proc.stdin.flush()
+                proc.wait(timeout=20)
+        except Exception:
+            pass
+        if proc.poll() is None:
+            proc.kill()
+        log.info("WanGP server stopped")
+
+    def _idle_check(self) -> None:
+        if time.monotonic() - self.last_used >= self.cfg.idle_shutdown_s and self.lock.acquire(
+            blocking=False
+        ):
+            try:
+                self.stop()
+            finally:
+                self.lock.release()
+
+    def run(self, job_file: Path, timeout_s: float) -> tuple[dict[str, Any], str]:
+        """Send one job; returns (PNRESULT dict, recent log text)."""
+        with self.lock:
+            if self._timer:
+                self._timer.cancel()
+            if not self.alive():
+                self._start()
+            assert self.proc is not None and self.proc.stdin is not None
+            self.proc.stdin.write(str(job_file) + "\n")
+            self.proc.stdin.flush()
+            deadline = time.monotonic() + timeout_s
+            result: dict[str, Any] | None = None
+            self.log_tail.clear()  # keep only this clip's log
+            while result is None:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    self.stop()  # stuck: kill it, the next clip starts a fresh one
+                    raise TimeoutError
+                try:
+                    line = self.lines.get(timeout=min(left, 5))
+                except queue.Empty:
+                    continue
+                if line is None:  # crashed (e.g. hard CUDA error)
+                    self.proc = None
+                    result = {"success": False, "errors": ["WanGP server stopped unexpectedly"]}
+                    break
+                self.log_tail.append(line)
+                if line.startswith("PNRESULT "):
+                    try:
+                        result = dict(json.loads(line[len("PNRESULT ") :]))
+                    except json.JSONDecodeError:
+                        result = {"success": False, "errors": ["bad result line"]}
+            self.last_used = time.monotonic()
+            self._timer = threading.Timer(self.cfg.idle_shutdown_s + 1, self._idle_check)
+            self._timer.daemon = True
+            self._timer.start()
+            return result, "\n".join(self.log_tail)
+
+
+_SERVERS: dict[tuple[str, ...], WanGPServer] = {}
+
+
+def get_server(cfg: WanGPConfig, work_dir: Path) -> WanGPServer:
+    key = (str(cfg.root), cfg.model_type, *cfg.cli_args)
+    if key not in _SERVERS:
+        _SERVERS[key] = WanGPServer(cfg, work_dir)
+    return _SERVERS[key]
+
+
+@atexit.register
+def _stop_servers() -> None:
+    for server in _SERVERS.values():
+        server.stop()
 
 
 class LocalWanGPEngine(VideoEngine):
@@ -90,13 +229,7 @@ class LocalWanGPEngine(VideoEngine):
         frames = max(17, int(round(seconds * self.cfg.fps / 4)) * 4 + 1)
         job: dict[str, Any] = {
             "output_dir": str(job_dir / "out"),
-            "cli_args": [
-                "--attention",
-                self.cfg.attention,
-                "--profile",
-                self.cfg.profile,
-                *self.cfg.extra_cli_args,
-            ],
+            "cli_args": self.cfg.cli_args,
             "settings": {
                 "model_type": self.cfg.model_type,
                 "prompt": prompt,
@@ -119,30 +252,16 @@ class LocalWanGPEngine(VideoEngine):
             self.cfg.steps,
             seed,
         )
-        try:
-            proc = subprocess.run(
-                [str(self.cfg.python), str(RUNNER), str(job_file)],
-                cwd=self.cfg.root,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=self.cfg.timeout_s,
-                check=False,
-            )
-        except subprocess.TimeoutExpired as exc:
-            self._record(seconds, 0, None, seed, False, "timeout")
-            raise EngineError(f"WanGP timed out after {self.cfg.timeout_s:.0f}s") from exc
-
-        (job_dir / "wangp.log").write_text(proc.stdout + "\n" + proc.stderr, encoding="utf-8")
-        result = self._parse(proc.stdout)
-        errors = " | ".join(result.get("errors", [])) or proc.stderr[-800:]
+        result, output = self._execute(job_file, job_dir)
+        errors = " | ".join(result.get("errors", [])) or output[-800:]
         gpu_s = float(result.get("seconds", 0.0))
         vram = result.get("vram_peak_mb")
         files = [Path(f) for f in result.get("files", []) if str(f).lower().endswith(".mp4")]
         if not result.get("success") or not files:
             self._record(seconds, gpu_s, vram, seed, False, errors[:500])
-            if OOM_PATTERN.search(errors) or OOM_PATTERN.search(proc.stderr):
+            if OOM_PATTERN.search(errors) or OOM_PATTERN.search(output[-4000:]):
+                if self.cfg.persistent:  # free all GPU memory before the lighter retry
+                    get_server(self.cfg, self.work_dir).stop()
                 raise OutOfMemoryError("CUDA out of memory")
             raise EngineError(f"WanGP failed: {errors[:300]}")
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -151,6 +270,32 @@ class LocalWanGPEngine(VideoEngine):
         log.info("WanGP done in %.0fs (peak VRAM %s MB)", gpu_s, vram)
         shutil.rmtree(job_dir / "out", ignore_errors=True)
         return out_path
+
+    def _execute(self, job_file: Path, job_dir: Path) -> tuple[dict[str, Any], str]:
+        """Run one job: via the warm server (default) or a one-off subprocess."""
+        try:
+            if self.cfg.persistent:
+                result, output = get_server(self.cfg, self.work_dir).run(
+                    job_file, self.cfg.timeout_s
+                )
+            else:
+                proc = subprocess.run(
+                    [str(self.cfg.python), str(RUNNER), str(job_file)],
+                    cwd=self.cfg.root,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=self.cfg.timeout_s,
+                    check=False,
+                )
+                output = proc.stdout + "\n" + proc.stderr
+                result = self._parse(proc.stdout)
+        except (subprocess.TimeoutExpired, TimeoutError) as exc:
+            self._record(0, 0, None, 0, False, "timeout")
+            raise EngineError(f"WanGP timed out after {self.cfg.timeout_s:.0f}s") from exc
+        (job_dir / "wangp.log").write_text(output, encoding="utf-8")
+        return result, output
 
     @staticmethod
     def _parse(stdout: str) -> dict[str, Any]:

@@ -36,6 +36,8 @@ def video_engine(settings: Settings, aspect: str = "16:9") -> VideoEngine:
         fps=int(w["fps"]),
         timeout_s=float(w["timeout_s"]),
         extra_cli_args=tuple(str(a) for a in w.get("extra_cli_args", [])),
+        persistent=bool(w.get("persistent", True)),
+        idle_shutdown_s=float(w.get("idle_shutdown_s", 600)),
     )
     return LocalWanGPEngine(cfg, settings.path("temp"), aspect=aspect)
 
