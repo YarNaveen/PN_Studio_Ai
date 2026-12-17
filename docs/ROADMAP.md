@@ -79,12 +79,12 @@ Checkboxes here are the **source of truth** for progress. Tick only when done an
 - [x] Tests (mock engine)
 
 ## Phase 6 – Web studio
-- [ ] Vite + React + TS + Tailwind app; brand confirmed with owner
-- [ ] Create wizard (occasion → photos → text → format → consent)
-- [ ] Preview page (A/B, max 2 rounds)
-- [ ] Result page (player, download, share placeholders, "AI-generated" label)
-- [ ] My Videos, Admin pages
-- [ ] Progress polling
+- [x] Vite + React + TS + Tailwind app; brand proposed (peacock/marigold, Mukta) — owner can change
+- [x] Create wizard (occasion → photos → text → format → consent)
+- [x] Preview page (A/B, max 2 rounds)
+- [x] Result page (player, download, share placeholders, "AI-generated" label)
+- [x] My Videos, Admin pages
+- [x] Progress polling
 - [ ] Tag `v0.1.0`
 
 ## Phase 7 – Posters & voice

@@ -4,6 +4,19 @@ Newest entry on top. Each entry: date, what was done, what's next, open issues.
 
 ---
 
+## 2026-12-17 — Phase 6 built: web studio
+
+**Done**
+- `web/`: Home, Make a film (5 steps: occasion, photos, words, length/shape, permission), job page (progress → A/B previews with "Show me two different styles" → film with download, copy link, AI-generated label), My videos, Admin.
+- Polls the job every 2 s while it's working. English + Hindi side by side (Mukta font).
+- `setup_web.ps1`, `start_dev.ps1` now opens worker + web + API. CI has a web job (ESLint, Prettier, tsc, build).
+- Checked: build + lint clean; Vite proxy serves real Supabase jobs.
+
+**Known limits**
+- Could not screenshot the pages from here (browser tool can't open local addresses) — owner please look at http://localhost:5173.
+
+---
+
 ## 2026-12-17 — Phase 5 built: API + database + queue + worker
 
 **Done**

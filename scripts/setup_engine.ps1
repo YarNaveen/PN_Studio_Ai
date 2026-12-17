@@ -29,6 +29,7 @@ if (-not (Test-Path $Py)) {
 
 Write-Host "3) Installing PyTorch (CUDA 13)..."
 & $Py -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu130
+& $Py -m pip install truststore   # model downloads use the Windows certificate store
 
 Write-Host "   Installing WanGP requirements (skipping downloads that break)..."
 $req = Join-Path $env:TEMP "wangp_req.txt"

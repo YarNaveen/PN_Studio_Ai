@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Mukta", "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif;
+  --color-ink: #12282d;
+  --color-peacock: #0f5257;
+  --color-peacock-dark: #0a3b3f;
+  --color-marigold: #f0a202;
+  --color-rani: #b0186a;
+  --color-paper: #f5f8f7;
+  --color-mist: #d9e4e1;
+  --color-slate: #4f6468;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-marigold);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

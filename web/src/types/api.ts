@@ -1,0 +1,102 @@
+// Mirrors backend/pn_studio/schemas/jobs.py
+
+export type Lang = "en" | "hi" | "both";
+export type Aspect = "9:16" | "16:9" | "1:1";
+export type JobStatus =
+  | "created"
+  | "uploaded"
+  | "queued_preview"
+  | "rendering_preview"
+  | "awaiting_choice"
+  | "queued_final"
+  | "rendering_final"
+  | "done"
+  | "failed"
+  | "cancelled"
+  | "closed_no_choice"
+  | "expired";
+
+export interface Occasion {
+  id: string;
+  name: { en: string; hi: string };
+  styles: string[];
+  title: { en: string; hi: string };
+}
+
+export interface Templates {
+  occasions: Occasion[];
+  durations: number[];
+  aspects: Aspect[];
+  languages: Lang[];
+  min_photos: number;
+  max_photos: number;
+  max_mb_per_photo: number;
+  max_preview_rounds: number;
+}
+
+export interface Render {
+  id: string;
+  kind: "preview" | "final";
+  option: "A" | "B" | null;
+  preview_round: number;
+  style: string;
+  url: string | null;
+  thumbnail_url: string | null;
+  duration_s: number;
+  resolution: string;
+  ai_generated: boolean;
+  ai_clips: number;
+  gpu_seconds: number;
+  face_score: number | null;
+  created_at: string;
+}
+
+export interface Job {
+  id: string;
+  occasion: string;
+  title_text: string;
+  names: string;
+  date_text: string;
+  language: Lang;
+  duration: number;
+  aspect: Aspect;
+  status: JobStatus;
+  progress: number;
+  progress_message: string;
+  preview_round: number;
+  max_preview_rounds: number;
+  chosen_option: "A" | "B" | null;
+  error_message: string | null;
+  photo_count: number;
+  queue_position: number | null;
+  previews: Render[];
+  final: Render | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JobList {
+  items: Job[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface Stats {
+  jobs_total: number;
+  jobs_by_status: Record<string, number>;
+  jobs_last_24h: number;
+  renders_final: number;
+  avg_gpu_seconds_per_final: number;
+  ai_runs: number;
+  ai_run_failure_rate: number;
+  face_drift_fallbacks: number;
+  queue_length: number;
+}
+
+export interface Health {
+  status: string;
+  db: { ok: boolean; kind: string; error: string | null };
+  gpu: { name: string; vram_total_mb: number; vram_free_mb: number } | null;
+  queue_length: number;
+}

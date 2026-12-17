@@ -29,8 +29,30 @@ def _trust_system_certificates() -> None:
         pass
 
 
+def _stub_blocked_audio_libs() -> None:
+    """Windows App Control blocks some unsigned DLLs (e.g. soxr, used by librosa for audio
+    resampling). Image-to-video never resamples audio, so if the real module can't load we
+    put a placeholder in its place; using it raises a clear error instead of crashing imports."""
+    import types
+
+    for name in ("soxr",):
+        try:
+            __import__(name)
+        except ImportError as exc:
+            stub = types.ModuleType(name)
+            reason = f"{name} unavailable on this machine ({exc})"
+
+            def _blocked(*_a: object, _reason: str = reason, **_k: object) -> None:
+                raise RuntimeError(_reason)
+
+            stub.resample = _blocked  # type: ignore[attr-defined]
+            stub.__version__ = "0.0.0"  # type: ignore[attr-defined]
+            sys.modules[name] = stub
+
+
 def main() -> int:
     _trust_system_certificates()
+    _stub_blocked_audio_libs()
     job = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     root = Path.cwd()
     sys.path.insert(0, str(root))
