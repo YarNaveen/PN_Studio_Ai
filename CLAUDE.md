@@ -64,7 +64,7 @@ docker/             later
 ```
 
 ## Current phase
-**Phase 0 – Foundation** — built on branch `phase-0-foundation`, waiting for owner to test + Supabase DATABASE_URL.
+**Phase 0 – Foundation** — built on branch `phase-0-foundation`, Supabase connected; waiting for owner's OK to merge.
 Next: Phase 1 – Template video engine. See `docs/ROADMAP.md` and `docs/PROGRESS.md`.
 
 ## How to resume a session

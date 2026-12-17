@@ -20,7 +20,7 @@ Checkboxes here are the **source of truth** for progress. Tick only when done an
 - [x] `.github/workflows/ci.yml` (lint + mypy + tests, no GPU), issue + PR templates
 - [x] FastAPI app with `GET /api/v1/health` (app, DB, GPU) + tests
 - [x] Supabase Postgres support via `DATABASE_URL` (SQLite fallback for offline + tests)
-- [ ] Supabase connection verified on the owner's project (needs DATABASE_URL in `.env`)
+- [x] Supabase connection verified (project cqkijgbfvoomnwhebhdq, `/health` shows postgres ok)
 - [x] First commit and push to GitHub (branch `phase-0-foundation`)
 
 ## Phase 1 – Template video engine (non-AI)

@@ -4,6 +4,20 @@ Newest entry on top. Each entry: date, what was done, what's next, open issues.
 
 ---
 
+## 2026-12-17 — Session 2: Supabase connected
+
+**Done**
+- Owner created a new free Supabase account/project `cqkijgbfvoomnwhebhdq` (West EU) — DECISIONS #22.
+- `scripts/set_db_password.py` now works with any project (paste pooler string, or Enter for default); owner saved the password locally.
+- `/api/v1/health` → `"db":{"ok":true,"kind":"postgres"}` with the RTX 3050 reported. Phase 0 checklist complete.
+- Found: `.ps1` scripts are blocked by default → run with `powershell -ExecutionPolicy Bypass -File ...` (in README + TROUBLESHOOTING).
+- Found: pasting into the hidden password prompt in the VS Code terminal can drop characters → type it by hand.
+
+**Next**
+- Owner confirms Phase 0 → merge `phase-0-foundation` into `main` → plan Phase 1.
+
+---
+
 ## 2026-12-16 — Session 1b: Phase 0 built
 
 **Done**
