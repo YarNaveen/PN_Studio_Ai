@@ -65,7 +65,7 @@ docker/             later
 ```
 
 ## Current phase
-**Phase 0 ✅, Phase 1 ✅ (template engine).** Phase 3 ✅, Phase 4 ✅ (pipeline). Phase 2 (WanGP install + GPU test) in progress.
+**Phase 0 ✅, Phase 1 ✅ (template engine).** Phase 3 ✅, Phase 4 ✅ (pipeline), Phase 5 ✅ (API + DB + worker). Phase 2 GPU test in progress; next Phase 6 (web studio).
 Next: Phase 1 – Template video engine. See `docs/ROADMAP.md` and `docs/PROGRESS.md`.
 
 ## How to resume a session

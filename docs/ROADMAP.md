@@ -53,7 +53,7 @@ Checkboxes here are the **source of truth** for progress. Tick only when done an
 - [x] `engines/cloud_provider.py` stub (disabled)
 - [x] `safety/face_check.py` (face-embedding similarity)
 - [x] Retries (new seed, max 2) + Ken Burns fallback
-- [ ] ModelRun logging (RunStats collected now; saved to DB in Phase 5)
+- [x] ModelRun logging (saved to `pn_model_runs` by the worker)
 - [x] OOM catch → retry with lower preset
 - [x] CLI test + unit tests
 
@@ -68,15 +68,15 @@ Checkboxes here are the **source of truth** for progress. Tick only when done an
 - [x] Tests (mock engine)
 
 ## Phase 5 – Backend API + DB + queue + worker
-- [ ] SQLModel models (User, Job, Asset, Render, ModelRun, CreditLedger stub)
-- [ ] All `/api/v1` endpoints (see docs/API.md)
-- [ ] Upload validation (limits, formats, auto-rotate, convert to jpg, strip GPS)
-- [ ] Path-traversal-safe file serving
-- [ ] API key auth (`X-API-Key`)
-- [ ] DB-backed queue + worker (one job at a time)
-- [ ] Cleanup job (auto-delete after N days)
-- [ ] `scripts/start_dev.ps1`
-- [ ] Tests (mock engine)
+- [x] SQLModel models (User, Job, Asset, Render, ModelRun, CreditLedger stub)
+- [x] All `/api/v1` endpoints (see docs/API.md)
+- [x] Upload validation (limits, formats, auto-rotate, convert to jpg, strip GPS)
+- [x] Path-traversal-safe file serving
+- [x] API key auth (`X-API-Key`)
+- [x] DB-backed queue + worker (one job at a time)
+- [x] Cleanup job (auto-delete after N days)
+- [x] `scripts/start_dev.ps1`
+- [x] Tests (mock engine)
 
 ## Phase 6 – Web studio
 - [ ] Vite + React + TS + Tailwind app; brand confirmed with owner

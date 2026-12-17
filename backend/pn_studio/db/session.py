@@ -6,10 +6,11 @@ If DATABASE_URL is empty we use a local SQLite file, which tests also use.
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.engine import Engine
-from sqlmodel import create_engine
+from sqlmodel import SQLModel, create_engine
 
 from pn_studio.core.config import get_settings
 from pn_studio.core.logging import get_logger
@@ -22,7 +23,14 @@ def make_engine(url: str, connect_timeout_s: int = 5) -> Engine:
     if url.startswith("sqlite"):
         # Make sure the folder for the SQLite file exists.
         Path(url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
-        return create_engine(url, connect_args={"check_same_thread": False})
+        engine = create_engine(url, connect_args={"check_same_thread": False})
+
+        @event.listens_for(engine, "connect")
+        def _fk_on(dbapi_conn: Any, _record: Any) -> None:
+            # Postgres always checks foreign keys; make SQLite (tests) do the same.
+            dbapi_conn.execute("PRAGMA foreign_keys=ON")
+
+        return engine
     # Supabase pooler: pre_ping drops dead connections (free projects pause when idle).
     return create_engine(
         url,
@@ -53,3 +61,19 @@ def check_db(engine: Engine) -> tuple[bool, str | None]:
     except Exception as exc:  # health check must never crash
         log.warning("Database check failed: %s", exc.__class__.__name__)
         return False, exc.__class__.__name__
+
+
+def init_db(engine: Engine) -> None:
+    """Create our tables if missing (no migrations tool yet: tables only ever get added).
+
+    On Supabase every table in `public` is also reachable through its REST API with the
+    anon key. We switch on Row Level Security with no policies, so only our backend
+    (which connects as the database owner) can read or write them.
+    """
+    from pn_studio.db import models
+
+    SQLModel.metadata.create_all(engine)
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as conn:
+            for table in models.ALL_TABLES:
+                conn.execute(text(f'ALTER TABLE "{table}" ENABLE ROW LEVEL SECURITY'))

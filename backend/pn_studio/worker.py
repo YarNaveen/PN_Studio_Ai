@@ -1,0 +1,300 @@
+"""The worker: takes one job at a time from the DB queue and renders it.
+
+Run (from the project root):
+    .venv\\Scripts\\python -m pn_studio.worker            # loop forever
+    .venv\\Scripts\\python -m pn_studio.worker --once     # handle one job, then exit
+
+Only ONE worker should run per GPU (6 GB VRAM = one AI job at a time).
+"""
+
+from __future__ import annotations
+
+import argparse
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from sqlalchemy.engine import Engine
+from sqlmodel import Session
+
+from pn_studio.core.config import Settings, get_settings
+from pn_studio.core.errors import PNStudioError
+from pn_studio.core.logging import get_logger, job_context, setup_logging
+from pn_studio.core.tools import probe_duration, probe_video, run_ffmpeg
+from pn_studio.db.models import Job, JobStatus, ModelRun, Render, utcnow
+from pn_studio.db.session import get_engine, init_db
+from pn_studio.engines import registry
+from pn_studio.engines.base import TemplateEngine, VideoEngine
+from pn_studio.pipeline.final import make_final
+from pn_studio.pipeline.job_input import JobInput
+from pn_studio.pipeline.preview import make_previews
+from pn_studio.safety.face_check import FaceChecker
+from pn_studio.services import jobs as job_service
+from pn_studio.services.cleanup import cleanup_old_jobs, retention_days
+from pn_studio.services.storage import Storage
+
+log = get_logger(__name__)
+CLEANUP_EVERY_S = 3600
+
+
+class JobCancelled(Exception):
+    pass
+
+
+@dataclass
+class Engines:
+    """How the worker builds its engines. Tests swap in the mock engine."""
+
+    template: Callable[[Settings], TemplateEngine] = registry.template_engine
+    video: Callable[[Settings, str], VideoEngine | None] = field(
+        default=lambda s, aspect: registry.video_engine(s, aspect=aspect)
+    )
+    face_checker: Callable[[Settings], FaceChecker | None] = registry.face_checker
+
+
+class Worker:
+    def __init__(self, settings: Settings, engine: Engine, engines: Engines | None = None) -> None:
+        self.settings = settings
+        self.db = engine
+        self.engines = engines or Engines()
+        self.storage = Storage(settings)
+        self._last_cleanup = 0.0
+
+    # ---------- helpers ----------
+    def _progress(self, job_id: str) -> Callable[[int, str], None]:
+        """Progress callback: saves % + message, and stops if the user cancelled."""
+        last = {"pct": -1, "t": 0.0}
+
+        def update(pct: int, msg: str) -> None:
+            now = time.monotonic()
+            if pct != 100 and pct - last["pct"] < 3 and now - last["t"] < 2:
+                return  # don't hammer the (remote) DB
+            last["pct"], last["t"] = pct, now
+            with Session(self.db) as s:
+                job = s.get(Job, job_id)
+                if job is None or job.status == JobStatus.CANCELLED:
+                    raise JobCancelled()
+                job.progress = max(1, min(99, pct))
+                job.progress_message = msg
+                job.updated_at = utcnow()
+                s.add(job)
+                s.commit()
+
+        return update
+
+    def _thumbnail(self, video: Path) -> Path | None:
+        thumb = video.with_suffix(".jpg")
+        try:
+            run_ffmpeg(
+                ["-ss", "1", "-i", str(video), "-frames:v", "1", "-vf", "scale=360:-2", str(thumb)],
+                timeout_s=60,
+            )
+            return thumb
+        except PNStudioError:
+            log.warning("thumbnail failed for %s", video.name)
+            return None
+
+    def _render_row(self, job_id: str, kind: str, path: Path, style: str) -> Render:
+        info = probe_video(path)
+        thumb = self._thumbnail(path)
+        return Render(
+            job_id=job_id,
+            kind=kind,
+            style=style,
+            path=self.storage.rel(path),
+            thumbnail_path=self.storage.rel(thumb) if thumb else None,
+            duration_s=round(probe_duration(path), 2),
+            resolution=f"{info.get('width', '?')}x{info.get('height', '?')}",
+        )
+
+    def _job_input(self, s: Session, job: Job) -> JobInput:
+        photos = [self.storage.abs(a.path) for a in job_service.photos_of(s, job.id)]
+        return JobInput(
+            photos=photos,
+            occasion=job.occasion,
+            title_text=job.title_text,
+            names=job.names,
+            date_text=job.date_text,
+            language=job.language,
+            duration_s=job.duration,
+            aspect=job.aspect,
+            seed=job.seed,
+            job_id=job.id,
+        )
+
+    # ---------- the two stages ----------
+    def _previews(self, job: Job, inp: JobInput) -> None:
+        p = self.settings.raw["pipeline"]
+        results = make_previews(
+            self.engines.template(self.settings),
+            inp,
+            self.storage.job_dir("previews", job.id),
+            job.preview_round,
+            watermark=p["watermark_text"],
+            made_with=p["outro_text"],
+            progress=self._progress(job.id),
+        )
+        with Session(self.db) as s:
+            for r in results:
+                row = self._render_row(job.id, "preview", r.path, r.style)
+                row.option, row.preview_round = r.option, job.preview_round
+                s.add(row)
+            fresh = job_service.get_job(s, job.id)
+            if fresh.status != JobStatus.CANCELLED:
+                fresh.status, fresh.progress = JobStatus.AWAITING_CHOICE, 100
+                fresh.progress_message = "Your two previews are ready! Pick one."
+                fresh.updated_at = utcnow()
+                s.add(fresh)
+            s.commit()
+
+    def _final(self, job: Job, inp: JobInput) -> None:
+        p = self.settings.raw["pipeline"]
+        presets, order = registry.load_presets()
+        video = self.engines.video(self.settings, job.aspect)
+        if video is not None and not video.is_available():
+            log.warning("video engine not available -> Ken Burns only")
+            video = None
+        style = job.chosen_style or "memories"
+        out = self.storage.job_dir("outputs", job.id) / f"final_{style}.mp4"
+        result = make_final(
+            self.engines.template(self.settings),
+            video,
+            self.engines.face_checker(self.settings) if video is not None else None,
+            inp,
+            style,
+            out,
+            self.storage.work_dir(job.id),
+            presets,
+            order,
+            max_ai_clips=int(p["max_ai_clips_per_video"]),
+            start_preset=str(self.settings.raw["gpu"].get("default_preset", "dev")),
+            face_retry_max=int(p["face_retry_max"]),
+            require_face_check=bool(p.get("face_check_required", True)),
+            made_with=p["outro_text"],
+            progress=self._progress(job.id),
+        )
+        with Session(self.db) as s:
+            row = self._render_row(job.id, "final", result.path, style)
+            row.option = job.chosen_option
+            row.ai_clips = result.ai_clips
+            row.ai_fallbacks = "; ".join(result.fallbacks)[:1000]
+            row.gpu_seconds = round(result.gpu_seconds, 1)
+            row.engine_used = "local_ai+template" if result.ai_clips else "template_ffmpeg"
+            if result.face_scores:
+                row.face_score = round(min(result.face_scores), 3)  # worst clip counts
+            s.add(row)
+            s.flush()  # the Render row must exist before its ModelRun rows (foreign key)
+            for run in result.runs:
+                s.add(
+                    ModelRun(
+                        render_id=row.id,
+                        engine=run.engine,
+                        model_name=run.model_name,
+                        seconds_requested=run.seconds_requested,
+                        gpu_seconds=round(run.gpu_seconds, 2),
+                        vram_peak_mb=run.vram_peak_mb,
+                        seed=run.seed,
+                        success=run.success,
+                        error=run.error,
+                    )
+                )
+            fresh = job_service.get_job(s, job.id)
+            if fresh.status != JobStatus.CANCELLED:
+                fresh.status, fresh.progress = JobStatus.DONE, 100
+                fresh.progress_message = "Your video is ready!"
+                fresh.updated_at = utcnow()
+                s.add(fresh)
+            s.commit()
+
+    # ---------- main entry points ----------
+    def process(self, job_id: str) -> None:
+        with job_context(job_id):
+            started = time.monotonic()
+            try:
+                with Session(self.db) as s:
+                    job = job_service.get_job(s, job_id)
+                    inp = self._job_input(s, job)
+                    s.expunge(job)
+                log.info("job start: %s (round %d)", job.status, job.preview_round)
+                if job.status == JobStatus.RENDERING_PREVIEW:
+                    self._previews(job, inp)
+                elif job.status == JobStatus.RENDERING_FINAL:
+                    self._final(job, inp)
+                log.info("job stage done in %.1f s", time.monotonic() - started)
+            except JobCancelled:
+                log.info("job cancelled by user")
+            except Exception as exc:
+                log.exception("job failed")
+                msg = exc.user_message if isinstance(exc, PNStudioError) else None
+                with Session(self.db) as s:
+                    j = job_service.get_job(s, job_id)
+                    if j.status != JobStatus.CANCELLED:
+                        j.status = JobStatus.FAILED
+                        j.error_message = msg or "We couldn't create this video. Please try again."
+                        j.progress_message = j.error_message
+                        j.updated_at = utcnow()
+                        s.add(j)
+                        s.commit()
+
+    def run_once(self) -> bool:
+        """Handle at most one job. Returns True if a job was processed."""
+        self._maybe_cleanup()
+        job_id = job_service.claim_next(self.db)
+        if job_id is None:
+            return False
+        self.process(job_id)
+        return True
+
+    def _maybe_cleanup(self) -> None:
+        if time.monotonic() - self._last_cleanup < CLEANUP_EVERY_S and self._last_cleanup:
+            return
+        self._last_cleanup = time.monotonic()
+        try:
+            cleanup_old_jobs(self.db, self.storage, retention_days(self.settings))
+        except Exception:
+            log.exception("cleanup failed")
+
+    def run_forever(self, poll_s: float = 2.0) -> None:
+        n = job_service.requeue_stuck(self.db)
+        if n:
+            log.info("re-queued %d jobs left running by a previous worker", n)
+        log.info("worker ready (one job at a time)")
+        while True:
+            try:
+                if not self.run_once():
+                    time.sleep(poll_s)
+            except KeyboardInterrupt:
+                raise
+            except Exception:  # e.g. DB unreachable (Supabase paused) -> wait and retry
+                log.exception("worker loop error; retrying in 15 s")
+                time.sleep(15)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="PN Studio AI worker")
+    ap.add_argument("--once", action="store_true", help="process one job then exit")
+    ap.add_argument("--engine", choices=["config", "mock"], default="config")
+    args = ap.parse_args()
+    s = get_settings()
+    setup_logging(s.path("logs"))
+    db = get_engine()
+    init_db(db)
+    engines = Engines()
+    if args.engine == "mock":
+        from pn_studio.engines.mock_engine import MockVideoEngine
+
+        engines.video = lambda _s, _a: MockVideoEngine()
+    w = Worker(s, db, engines)
+    try:
+        if args.once:
+            w.run_once()
+        else:
+            w.run_forever()
+    except KeyboardInterrupt:
+        log.info("worker stopped")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

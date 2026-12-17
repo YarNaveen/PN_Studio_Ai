@@ -37,3 +37,9 @@ Format: **date — decision** · reason · alternatives considered.
 | 31 | 2026-12-17 | WanGP called via its **Python API** in a subprocess (`engines/wangp_runner.py` run by WanGP's own python) | Keeps torch out of the backend env; timeouts + OOM detection | Driving the Gradio UI |
 | 32 | 2026-12-17 | No face checker available → **no AI clips** (Ken Burns only) while `face_check_required: true` | Golden rule: faces stay real | Use AI clips unchecked |
 | 33 | 2026-12-17 | Previews = template only (no GPU), 480p, 10 s, watermarked; final = 720p with up to 2 AI clips | Cheap A/B choice before spending GPU time | AI previews (too slow on 6 GB) |
+| 34 | 2026-12-17 | DB tables named `pn_*`, created at start with `create_all` (no Alembic yet); **RLS enabled, no policies** on Supabase | Shared DB with M&M later; Supabase exposes `public` tables via REST — RLS blocks that, backend (owner) bypasses it | Alembic now (add when a column changes), separate schema |
+| 35 | 2026-12-17 | Files served by **signed, expiring links** (HMAC, 6 h), only `previews/` + `outputs/`, never uploads | `<video>` can't send headers; no listing; path-traversal safe | API key in the URL (leaks in logs) |
+| 36 | 2026-12-17 | API key: dev without a key = open (127.0.0.1 only); prod without a key = refuse | Easy local dev, safe default in production | Always require a key |
+| 37 | 2026-12-17 | Queue = job status in the DB, claimed with a conditional UPDATE; 1 worker process; stuck jobs re-queued at start | One GPU job at a time, no extra services; Redis later behind the same functions | Redis/RQ now |
+| 38 | 2026-12-17 | Uploads re-encoded to JPEG with **no metadata** (GPS + camera data removed), upright, max 4096 px | Privacy golden rule; real format checked by decoding | Keep originals |
+| 39 | 2026-12-17 | WanGP runner uses `truststore` (Windows cert store) for Hugging Face downloads | This network inspects HTTPS; verification stays on | Disabling SSL checks (unsafe) |

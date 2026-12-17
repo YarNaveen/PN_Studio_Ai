@@ -4,6 +4,22 @@ Newest entry on top. Each entry: date, what was done, what's next, open issues.
 
 ---
 
+## 2026-12-17 — Phase 5 built: API + database + queue + worker
+
+**Done**
+- Tables `pn_users, pn_jobs, pn_assets, pn_renders, pn_model_runs, pn_credit_ledger` created in **Supabase** (RLS on, no public access).
+- Endpoints: `/health` (real queue length), `/templates`, `/jobs` (upload, list, get), `/preview`, `/reject`, `/choose`, `/cancel`, `/files` (signed links), `/admin/stats`.
+- Uploads: real format check, upright, JPEG, **all metadata/GPS removed**, size/count limits, consent required.
+- Worker `python -m pn_studio.worker` (one job at a time, crash recovery, cancel, friendly errors, hourly cleanup of old files).
+- `start_dev.ps1` starts worker + API (`-Mock` for the fake AI engine).
+- End-to-end on Supabase with the mock engine: 3 photos → A/B previews (~15 s) → choose B → 720x1280 15 s final.
+- 50 tests pass (SQLite now checks foreign keys like Postgres); ruff + mypy clean.
+
+**Fixed**
+- Postgres foreign-key order (ModelRun before Render) — SQLite tests missed it; now SQLite enforces FKs too.
+
+---
+
 ## 2026-12-17 — Phases 3 + 4 built (engine layer + pipeline); Phase 2 in progress
 
 **Done**

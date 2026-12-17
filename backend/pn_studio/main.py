@@ -2,28 +2,58 @@
 
 Run (from the project root):
     .venv\\Scripts\\python -m uvicorn pn_studio.main:app --app-dir backend --reload
+The worker runs separately:  .venv\\Scripts\\python -m pn_studio.worker
 """
 
-from fastapi import FastAPI
+from __future__ import annotations
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.engine import Engine
 
-from pn_studio.api.v1 import health
-from pn_studio.core.config import get_settings
+from pn_studio.api.v1 import admin, files, health, jobs, templates
+from pn_studio.core.config import Settings, get_settings
+from pn_studio.core.errors import ConflictError, NotFoundError, PNStudioError, ValidationError
 from pn_studio.core.logging import get_logger, setup_logging
+from pn_studio.db.session import check_db, get_engine, init_db
+from pn_studio.services.storage import Storage
+
+log = get_logger(__name__)
+STATUS = {ValidationError: 422, NotFoundError: 404, ConflictError: 409}
 
 
-def create_app() -> FastAPI:
-    s = get_settings()
+def create_app(settings: Settings | None = None, db: Engine | None = None) -> FastAPI:
+    s = settings or get_settings()
+    engine = db or get_engine()
     setup_logging(s.path("logs"))
     app = FastAPI(title=s.app_name, version=s.version)
+    app.state.settings = s
+    app.state.db = engine
+    app.state.storage = Storage(s)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=s.cors_origins,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST"],
+        allow_headers=["X-API-Key", "Content-Type"],
     )
-    app.include_router(health.router, prefix=s.api_prefix)
-    get_logger(__name__).info("%s %s started", s.app_name, s.version)
+
+    @app.exception_handler(PNStudioError)
+    async def friendly_error(_req: Request, exc: PNStudioError) -> JSONResponse:
+        code = next((c for t, c in STATUS.items() if isinstance(exc, t)), 500)
+        if code == 500:
+            log.error("unhandled app error: %s", exc)
+        return JSONResponse({"detail": exc.user_message}, status_code=code)
+
+    for router in (health.router, templates.router, jobs.router, files.router, admin.router):
+        app.include_router(router, prefix=s.api_prefix)
+
+    ok, err = check_db(engine)
+    if ok:
+        init_db(engine)
+    else:
+        log.warning("database not reachable at start (%s); tables not checked", err)
+    log.info("%s %s started", s.app_name, s.version)
     return app
 
 

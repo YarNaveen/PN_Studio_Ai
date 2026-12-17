@@ -18,7 +18,19 @@ import time
 from pathlib import Path
 
 
+def _trust_system_certificates() -> None:
+    """Use the OS certificate store for HTTPS (model downloads from Hugging Face).
+    Needed on networks that inspect HTTPS; verification stays fully on."""
+    try:
+        import truststore
+
+        truststore.inject_into_ssl()
+    except ImportError:
+        pass
+
+
 def main() -> int:
+    _trust_system_certificates()
     job = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     root = Path.cwd()
     sys.path.insert(0, str(root))
