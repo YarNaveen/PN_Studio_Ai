@@ -65,7 +65,7 @@ docker/             later
 ```
 
 ## Current phase
-**Phase 0 ✅, Phase 1 ✅ (template engine).** Phase 3 ✅, Phase 4 ✅ (pipeline), Phase 5 ✅ (API + DB + worker). Phase 2 GPU test in progress; next Phase 6 (web studio).
+**Phases 0–6 ✅ (v0.1.0):** template engine, WanGP AI engine (tested on GPU), engine layer, pipeline, API + Supabase + worker, web studio. Next: Phase 7 (posters + voice).
 Next: Phase 1 – Template video engine. See `docs/ROADMAP.md` and `docs/PROGRESS.md`.
 
 ## How to resume a session

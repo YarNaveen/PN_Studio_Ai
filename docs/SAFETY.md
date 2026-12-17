@@ -3,7 +3,12 @@
 ## Faces stay real
 - Never swap or change faces. AI adds only gentle motion, scenes, effects, music, text.
 - User photo is always the first frame of an AI clip.
-- Face-similarity check on every AI clip; retry or fall back to non-AI (Ken Burns) if a face drifts.
+- Face-similarity check on every AI clip (OpenCV YuNet + SFace, cosine ≥ 0.45 on the *worst* sampled frame); retry with a new seed (max 2) or fall back to non-AI (Ken Burns) if a face drifts.
+- **Only photos with a clearly detectable face are animated by AI** — a face we can't find can't be verified, so those photos keep the safe photo motion (decided before any GPU time).
+- No face checker available → no AI clips at all.
+- Prompts always end with frame rules ("nothing new enters the frame, no extra people or hands") + the occasion's safety suffix. Reason: the first real GPU test (2026-12-17) invented a hand reaching into a cartoon photo.
+- Every AI-touched video is labelled "AI-generated motion" in the app and carries `pn_ai_generated=true` in its file metadata.
+- Disclosure: AI motion is made locally with the open-source **WanGP** engine (github.com/deepbeepmeep/Wan2GP), as its terms ask — shown in the web studio footer.
 
 ## Consent
 - Consent checkbox required for every job: "I have permission from everyone in these photos to create this video."

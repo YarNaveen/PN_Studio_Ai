@@ -53,6 +53,11 @@ def make_ai_clip(
     if require_face_check and (face_checker is None or not face_checker.available):
         outcome.fallback_reason = "face check unavailable"
         return outcome
+    has_face = getattr(face_checker, "photo_has_face", None)
+    if require_face_check and has_face is not None and not has_face(photo):
+        # Faces we can't find can't be verified, so this photo keeps the safe photo motion.
+        outcome.fallback_reason = "no clear face to verify"
+        return outcome
 
     order = (
         preset_order[preset_order.index(start_preset) :]

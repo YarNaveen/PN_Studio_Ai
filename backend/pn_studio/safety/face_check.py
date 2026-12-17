@@ -121,7 +121,8 @@ class FaceChecker:
             return FaceCheckResult(False, None, 0, "cannot read photo")
         ref = self._largest_face_feature(img)
         if ref is None:
-            return FaceCheckResult(True, None, 0, "no face in photo")
+            # Can't verify a face we can't find (maybe small or turned away) -> not safe.
+            return FaceCheckResult(False, None, 0, "no face to verify")
         scores: list[float] = []
         for frame in self._read_frames(clip, samples):
             feat = self._largest_face_feature(frame)

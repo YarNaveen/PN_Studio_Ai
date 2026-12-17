@@ -115,3 +115,29 @@ def test_oom_everywhere_falls_back(tmp_path: Path, photo: Path) -> None:
 def test_no_face_checker_means_no_ai(tmp_path: Path, photo: Path) -> None:
     res = make_ai_clip(MockVideoEngine(), None, photo, "p", tmp_path / "c.mp4", PRESETS, ORDER)
     assert res.path is None and res.fallback_reason == "face check unavailable"
+
+
+def test_photo_without_clear_face_is_not_animated(tmp_path: Path) -> None:
+    from pn_studio.engines.ai_clip import make_ai_clip
+    from pn_studio.engines.mock_engine import MockVideoEngine
+    from pn_studio.engines.registry import load_presets
+
+    class NoFaceChecker:
+        available = True
+
+        def photo_has_face(self, photo: Path) -> bool:
+            return False
+
+    engine = MockVideoEngine()
+    presets, order = load_presets()
+    out = make_ai_clip(
+        engine,
+        NoFaceChecker(),  # type: ignore[arg-type]
+        tmp_path / "p.jpg",
+        "x",
+        tmp_path / "c.mp4",
+        presets,
+        order,
+    )
+    assert out.path is None and out.fallback_reason == "no clear face to verify"
+    assert engine.calls == []  # no GPU time spent

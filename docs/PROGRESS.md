@@ -4,6 +4,22 @@ Newest entry on top. Each entry: date, what was done, what's next, open issues.
 
 ---
 
+## 2026-12-17 — Phase 2 done: first real AI clip on the RTX 3050
+
+**Done**
+- `setup_engine.ps1` (clone, own venv, torch CUDA 13, requirements with auto-skip of broken downloads, truststore).
+- Models (~14 GB) downloaded free from Hugging Face, no login. Disk now ~45 GB free.
+- Real clip: 1 photo → 3.4 s clip in **190 s**, **1.9 GB VRAM peak**.
+- Fixed on the way: HTTPS inspection for model downloads (truststore), App Control blocking the `soxr` audio DLL (placeholder module).
+
+**Safety finding → fix**
+- The test clip invented a hand reaching in and changed the cartoon face. Now: AI only for photos with a clearly detectable face (others keep photo motion), stronger "nothing new enters the frame" prompt, face check on the worst frame.
+
+**Still to try (owner)**
+- A real family photo with a clear face, through the web studio, to see the face check pass/fail on real people (we never use real people's photos in tests).
+
+---
+
 ## 2026-12-17 — Phase 6 built: web studio
 
 **Done**

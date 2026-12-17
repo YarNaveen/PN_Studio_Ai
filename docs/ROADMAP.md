@@ -41,10 +41,10 @@ Checkboxes here are the **source of truth** for progress. Tick only when done an
 
 ## Phase 2 – Local AI engine setup
 - [x] Read WanGP README/INSTALLATION docs
-- [ ] `scripts/setup_engine.ps1`: clone WanGP into `engine/`, own env, matching PyTorch/CUDA
+- [x] `scripts/setup_engine.ps1`: clone WanGP into `engine/`, own env, matching PyTorch/CUDA
 - [x] Choose lowest-VRAM profile + smallest i2v model for 6 GB
-- [ ] Manual test: 1 photo → 5 s 480p clip via WanGP UI
-- [ ] Record time + VRAM in PROGRESS and DECISIONS
+- [x] Manual test: 1 photo → AI clip on the GPU (via our runner, not the UI): 3.4 s, 190 s, 1.9 GB VRAM peak
+- [x] Record time + VRAM in PROGRESS and DECISIONS
 
 ## Phase 3 – Engine layer
 - [x] `engines/base.py` interfaces (VideoEngine, ImageEngine, TTSEngine, TemplateEngine)
@@ -85,7 +85,7 @@ Checkboxes here are the **source of truth** for progress. Tick only when done an
 - [x] Result page (player, download, share placeholders, "AI-generated" label)
 - [x] My Videos, Admin pages
 - [x] Progress polling
-- [ ] Tag `v0.1.0`
+- [x] Tag `v0.1.0`
 
 ## Phase 7 – Posters & voice
 - [ ] Greeting posters (local image model if VRAM allows, else Pillow)
