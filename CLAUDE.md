@@ -44,7 +44,7 @@ WanGP (Wan/LTX i2v, own env) · FFmpeg 9.1 · Pillow · Python 3.11 + FastAPI + 
 local `data/` storage (Supabase Storage free = 1 GB, too small) · React + Vite + TS + Tailwind ·
 Python **venv `.venv`** (not conda) · ruff, pytest, mypy, ESLint/Prettier, pre-commit · GitHub Actions CI.
 
-Supabase project: `hhospswzobkmlacvcvlz` — use the **Session pooler** URL in `.env` `DATABASE_URL`.
+Supabase project: `cqkijgbfvoomnwhebhdq` (account naveenymsd, West EU, pooler `aws-1-eu-west-1`) — use the **Session pooler** URL in `.env` `DATABASE_URL`.
 
 ## Folder map
 ```
