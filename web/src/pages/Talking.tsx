@@ -224,7 +224,7 @@ export default function Talking() {
             <dt className="text-slate">Voice</dt>
             <dd>{source === "record" ? "Your recording" : (names[language] ?? language)}</dd>
             <dt className="text-slate">Ready in</dt>
-            <dd>about 2–4 min</dd>
+            <dd>about 8–10 min</dd>
             <dt className="text-slate">Cost</dt>
             <dd>{me?.logged_in ? "10 credits" : "Free (test mode)"}</dd>
           </dl>

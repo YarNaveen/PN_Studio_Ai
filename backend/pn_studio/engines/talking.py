@@ -122,7 +122,7 @@ class SadTalkerEngine(TalkingEngine):
             log.error("SadTalker failed (code %s):\n%s", proc.returncode, "\n".join(tail))
             if "out of memory" in output.lower():
                 raise OutOfMemoryError("SadTalker ran out of GPU memory")
-            if "face" in output.lower() and "detect" in output.lower():
+            if "No face is detected" in output or "can not detect the landmark" in output:
                 raise EngineError("no clear face found in the photo")
             raise EngineError("SadTalker failed: " + (tail[-1] if tail else "no output"))
         out_path.parent.mkdir(parents=True, exist_ok=True)

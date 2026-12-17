@@ -12,6 +12,7 @@ Works on Windows and Linux. Needs git, Python 3.11 and an NVIDIA GPU (CUDA 12.1 
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 import sys
 import urllib.request
@@ -21,8 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 DIR = ROOT / "engine" / "SadTalker"
 REPO = "https://github.com/OpenTalker/SadTalker.git"
 COMMIT = "cd4c0465ae0b54a6f85af57f5c65fec9fe23e7f8"  # tested 2026-12-17
-TORCH = ["torch==2.4.1", "torchvision==0.19.1", "torchaudio==2.4.1"]
-TORCH_INDEX = "https://download.pytorch.org/whl/cu121"
+# Same build as WanGP: its DLLs pass Windows App Control (2.4.1 cu121 was blocked).
+TORCH = ["torch==2.10.0", "torchvision==0.25.0", "torchaudio==2.10.0"]
+TORCH_INDEX = "https://download.pytorch.org/whl/cu130"
 # Upstream pins (numpy 1.23, scikit-image 0.19, librosa 0.9) have no Python 3.11 wheels.
 PACKAGES = [
     "numpy<2",
@@ -102,6 +104,32 @@ def patch() -> None:
             encoding="utf-8",
         )
         print("patched basicsr", deg.name)
+    # 4) Windows App Control blocks soxr's DLL (librosa imports it). Our app always sends
+    #    16 kHz mono wav, so nothing is resampled: a stand-in module next to inference.py
+    #    (first on sys.path) satisfies the import.
+    stub = DIR / "soxr.py"
+    if not stub.exists():
+        stub.write_text(
+            '"""Stand-in for soxr (DLL blocked by Windows App Control). PN Studio sends\n'
+            '16 kHz audio, so librosa never resamples."""\n\n__version__ = "0.0-stub"\n\n\n'
+            "def resample(*args, **kwargs):\n"
+            '    raise RuntimeError("resampling disabled: send 16 kHz mono wav")\n',
+            encoding="utf-8",
+        )
+        print("added soxr stand-in")
+    # 3) numpy >= 1.24 removed np.float / np.int / np.bool (old aliases of float/int/bool).
+    site = deg.parents[2]
+    for f in (
+        DIR / "src" / "face3d" / "util" / "my_awing_arch.py",
+        site / "face_alignment" / "utils.py",
+        site / "facexlib" / "alignment" / "awing_arch.py",
+    ):
+        if f.exists():
+            text = f.read_text(encoding="utf-8")
+            fixed = re.sub(r"\bnp\.(float|int|bool)\b", r"\1", text)
+            if fixed != text:
+                f.write_text(fixed, encoding="utf-8")
+                print("patched numpy aliases in", f.name)
 
 
 def install() -> None:

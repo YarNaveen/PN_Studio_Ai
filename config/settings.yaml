@@ -113,7 +113,7 @@ talking:                     # talking photo: photo + voice -> speaking face (do
   engine: "sadtalker"        # "sadtalker" (free, Apache/MIT) or "mock" (still photo + voice)
   sadtalker:                 # install: python scripts/setup_sadtalker.py
     root: "engine/SadTalker"
-    size: 512                # 256 = faster, 512 = sharper face
+    size: 512                # 256 = faster, 512 = sharper face (RTX 3050: 6 s speech = 8 min)
     enhancer: "gfpgan"       # face restorer for crisp detail ("" = off)
     preprocess: "full"       # keep the whole photo ("crop" = face only)
     still: true              # calm head: natural for family photos

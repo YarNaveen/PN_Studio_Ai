@@ -55,6 +55,16 @@ WanGP's own VRAM allocator DLL (`mmgp/allocator/vmm_alloc_*.dll`) is unsigned. W
 `--vram-allocator default` (PyTorch's allocator) — see `wangp.extra_cli_args` in `config/settings.yaml`.
 The same block hit `soxr` (audio resampling): `wangp_runner.py` replaces it with a stub (not needed for image-to-video).
 
+## SadTalker (talking photo) falls back to "still photo + voice"
+The real reason is in `data/logs/` ("SadTalker failed (code ...)"). Problems we hit and fixed in
+`scripts/setup_sadtalker.py` (re-run `python scripts/setup_sadtalker.py --patch` after any reinstall):
+- `WinError 4551 ... caffe2_nvrtc.dll` (App Control): torch 2.4.1 cu121 is blocked; we use the same
+  torch as WanGP (2.10.0 cu130), whose DLLs are allowed.
+- `soxr_ext` blocked by App Control: a stand-in `engine/SadTalker/soxr.py`; we always send 16 kHz wav.
+- `np.float` / ragged-array errors and `torchvision...functional_tensor`: old code vs new numpy /
+  torchvision, patched in place.
+- `pip ... from versions: none` with SSL errors: old pip in a new venv; use `--use-feature=truststore`.
+
 ## WanGP: model download fails with an SSL error
 Same HTTPS inspection as pip. `wangp_runner.py` calls `truststore.inject_into_ssl()`; `setup_engine.ps1` installs truststore
 into WanGP's venv. If you reinstalled WanGP, run `.\engine\Wan2GP\venv\Scripts\python -m pip install truststore`.

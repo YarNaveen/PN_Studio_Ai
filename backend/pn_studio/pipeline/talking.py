@@ -71,12 +71,7 @@ def make_talking_photo(
 ) -> TalkingResult:
     """Make the talking-photo video. Give either `audio` (a recording) or `text` + `tts`."""
     work_dir.mkdir(parents=True, exist_ok=True)
-    if audio is not None:  # a recording (mp3, m4a, webm...): clean 16 kHz mono wav, max 30 s
-        clean = work_dir / "voice_in.wav"
-        run_ffmpeg(["-i", str(audio), "-t", str(MAX_AUDIO_S), "-ac", "1", "-ar", "16000",
-                    str(clean)], timeout_s=120)  # fmt: skip
-        audio = clean
-    else:
+    if audio is None:
         text = (text or "").strip()
         if not text:
             raise ValidationError("Please write what the photo should say.")
@@ -86,6 +81,12 @@ def make_talking_photo(
             raise EngineError("voice engine is not available")
         progress(10, "Recording the voice...")
         audio = tts.speak(text, language, None, work_dir / "voice.wav")
+    # Any voice (TTS or a recording: mp3, m4a, webm...) -> 16 kHz mono wav, max 30 s:
+    # what SadTalker expects, so it never has to resample.
+    clean = work_dir / "voice_16k.wav"
+    run_ffmpeg(["-y", "-i", str(audio), "-t", str(MAX_AUDIO_S), "-ac", "1", "-ar", "16000",
+                str(clean)], timeout_s=120)  # fmt: skip
+    audio = clean
     progress(20, "Preparing the photo...")
     still = prepare(photo, work_dir / "photo.jpg")
 
