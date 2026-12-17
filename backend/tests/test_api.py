@@ -77,12 +77,14 @@ def upload(
 
 
 def mock_worker(s: Settings, db: Engine, **mock: int) -> Worker:
+    from pn_studio.engines.talking import MockTalkingEngine
     from tests.test_pipeline import SineTTS
 
     engines = Engines(
         video=lambda _s, _a: MockVideoEngine(**mock),
         face_checker=lambda _s: PassingFaceChecker(),  # type: ignore[arg-type,return-value]
         tts=lambda _s: SineTTS(),  # type: ignore[arg-type,return-value]
+        talking=lambda _s: MockTalkingEngine(),
     )
     return Worker(s, db, engines)
 

@@ -5,6 +5,8 @@ Commands
   reel     --photos DIR|FILES... [options] --out FILE   template video (no AI)
   job      --photos ... --occasion ID --stage preview|final [--option A|B]
            [--engine mock|local_wangp]
+  cinematic --prompt TEXT... [--camera ...] [--look ...]  AI cinematic shots
+  talk     --photo FILE --text TEXT [--language te]     talking photo (SadTalker)
 """
 
 from __future__ import annotations
@@ -171,7 +173,22 @@ def cmd_cinematic(args: argparse.Namespace) -> int:
         )
         for i, p in enumerate(prompts)
     ]
-    spec = FilmSpec(shots, aspect=args.aspect, height=args.height, letterbox=not args.no_bars)
+    spec = FilmSpec(
+        shots,
+        aspect=args.aspect,
+        height=args.height,
+        ai_resolution=args.ai_resolution,
+        fps=0 if args.smooth else 24,
+        engine_extra={
+            k: v
+            for k, v in {
+                "temporal_upsampling": "rife*2" if args.smooth else "",
+                "spatial_upsampling": args.upscale or "",
+            }.items()
+            if v
+        },
+        letterbox=not args.no_bars,
+    )
     engine = (
         MockVideoEngine() if args.engine == "mock" else registry.video_engine(s, aspect=args.aspect)
     )
@@ -187,6 +204,34 @@ def cmd_cinematic(args: argparse.Namespace) -> int:
     print(f"Film: {result.video}  ({time.monotonic() - start:.0f}s)")
     for p in result.prompts:
         print("  prompt:", p)
+    return 0
+
+
+def cmd_talk(args: argparse.Namespace) -> int:
+    """Talking photo: the face in the photo says the text (or an audio file)."""
+    import time
+
+    from pn_studio.engines import registry
+    from pn_studio.engines.talking import MockTalkingEngine
+    from pn_studio.pipeline.talking import make_talking_photo
+
+    s = get_settings()
+    engine = MockTalkingEngine() if args.engine == "mock" else registry.talking_engine(s)
+    out = Path(args.out)
+    start = time.monotonic()
+    result = make_talking_photo(
+        engine,
+        Path(args.photo),
+        out,
+        out.parent / "work_talk",
+        text=args.text,
+        language=args.language,
+        tts=registry.tts_engine(s),
+        audio=Path(args.audio) if args.audio else None,
+        progress=lambda pct, msg: print(f"[{pct:3d}%] {msg}"),
+    )
+    kind = "AI talking photo" if result.ai else f"still photo + voice ({result.note or 'mock'})"
+    print(f"Video: {result.path}  ({kind}, {time.monotonic() - start:.0f}s)")
     return 0
 
 
@@ -243,10 +288,22 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--seconds", type=float, default=4.0)
     p.add_argument("--height", type=int, default=720, help="finished short side: 720 or 1080")
     p.add_argument("--no-bars", action="store_true", help="no 2.39:1 letterbox bars")
+    p.add_argument("--smooth", action="store_true", help="RIFE x2: twice the frames, smoother")
+    p.add_argument("--upscale", help="WanGP AI upscaler, e.g. flashvsr*1.5 or seedvr2*1.5")
+    p.add_argument("--ai-resolution", type=int, default=480, help="AI filming size: 480 or 720")
     p.add_argument("--engine", choices=["mock", "local_wangp"], default="local_wangp")
     p.add_argument("--seed", type=int)
     p.add_argument("--out-dir", default=str(get_settings().path("outputs") / "cinematic"))
     p.set_defaults(func=cmd_cinematic)
+
+    p = sub.add_parser("talk", help="talking photo: the photo says your message")
+    p.add_argument("--photo", required=True, help="one clear photo of one face")
+    p.add_argument("--text", help="what to say (or use --audio)")
+    p.add_argument("--audio", help="a voice recording to use instead of --text")
+    p.add_argument("--language", default="en", help="voice language: en, hi, te, ta, ...")
+    p.add_argument("--engine", choices=["mock", "sadtalker"], default="sadtalker")
+    p.add_argument("--out", default=str(get_settings().path("outputs") / "talking" / "talk.mp4"))
+    p.set_defaults(func=cmd_talk)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

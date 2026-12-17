@@ -165,6 +165,9 @@ export default function Layout() {
           <ToolLink to="/cinematic" icon="text">
             Cinematic video
           </ToolLink>
+          <ToolLink to="/talking" icon="voice">
+            Talking photo
+          </ToolLink>
           <Soon icon="story">Storyboard</Soon>
         </nav>
 

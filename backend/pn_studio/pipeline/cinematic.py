@@ -117,6 +117,8 @@ class FilmSpec:
     letterbox: bool = True  # 2.39:1 bars (only for 16:9)
     grain: bool = True
     music: Path | None = None
+    fps: int = 24  # 0 = keep the clip's own rate (e.g. 48 fps after RIFE x2)
+    engine_extra: dict[str, str] = field(default_factory=dict)  # e.g. RIFE / AI upscaler
     auto_music: bool = True  # pick a soundtrack from the look when `music` is None
     extra: dict[str, str] = field(default_factory=dict)
 
@@ -153,7 +155,9 @@ def finish_filters(spec: FilmSpec, look: str) -> str:
         bar = max(0, int((h - w / 2.39) / 2))
         chain.append(f"drawbox=x=0:y=0:w=iw:h={bar}:color=black:t=fill")
         chain.append(f"drawbox=x=0:y=ih-{bar}:w=iw:h={bar}:color=black:t=fill")
-    chain += ["fps=24", "format=yuv420p"]
+    if spec.fps:
+        chain.append(f"fps={spec.fps}")
+    chain.append("format=yuv420p")
     return ",".join(chain)
 
 
@@ -248,6 +252,7 @@ def make_film(
             resolution=spec.ai_resolution,
             seed=shot.seed,
             out_path=work_dir / f"raw_{i}.mp4",
+            extra=spec.engine_extra or None,
         )
         run = getattr(engine, "last_run", None)
         result.gpu_seconds += float(getattr(run, "gpu_seconds", 0.0) or 0.0)

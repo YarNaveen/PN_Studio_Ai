@@ -4,6 +4,24 @@ Newest entry on top. Each entry: date, what was done, what's next, open issues.
 
 ---
 
+## 2026-12-17 — Best quality, talking photo, open-source model check (owner request)
+
+**Done**
+- Cinematic "Best" quality: 720p AI + RIFE smooth motion -> **1920x1080, 48 fps** (`data/outputs/cinematic_best_test/`).
+  HD (720p) stays the default; Fast for quick tries. Story director turns one line ("wedding in India with people
+  celebrating") into 4-5 different shots: crowd, procession, ritual, close-up, finale.
+- Checked the 8 tools the owner listed (licence + does it fit our laptop): `docs/MODELS.md`.
+- **Talking photo** (new page `/talking`, API `POST /api/v1/talking`, CLI `talk`): SadTalker installed in
+  `engine/SadTalker` with its own venv (`python scripts/setup_sadtalker.py`).
+- FlashVSR upscaler tested -> not possible on this laptop; removed (3.3 GB back).
+
+**Open**
+- LTX-2 (video with sound) needs ~35 GB; C: has ~20 GB free. Needs a second disk or the cloud GPU tier.
+- MuseTalk (better lip-sync on videos): next; needs mmcv built on Windows.
+- Hunyuan/FramePack: India-only switch, later.
+
+---
+
 ## 2026-12-17 — Languages + new dark studio UI (owner request)
 
 **Done**

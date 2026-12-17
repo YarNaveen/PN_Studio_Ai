@@ -66,6 +66,13 @@ export const api = {
   createJob: (form: FormData) => request<Job>("/jobs", { method: "POST", body: form }),
   cinematicPresets: () => request<CinematicPresets>("/cinematic/presets"),
   createCinematic: (form: FormData) => request<Job>("/cinematic", { method: "POST", body: form }),
+  createTalking: (form: FormData) => request<Job>("/talking", { method: "POST", body: form }),
+  planCinematic: (idea: string, shots = 4) =>
+    request<{ shots: { prompt: string; camera: string }[] }>("/cinematic/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idea, shots }),
+    }),
   job: (id: string) => request<Job>(`/jobs/${encodeURIComponent(id)}`),
   jobs: (limit = 20, offset = 0) => request<JobList>(`/jobs?limit=${limit}&offset=${offset}`),
   choose: (id: string, option: "A" | "B", useCredits: boolean) =>

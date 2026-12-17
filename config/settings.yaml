@@ -101,6 +101,25 @@ credits:                     # Phase 8: free = photo motion + watermark; credits
 
 models_dir: "data/models"    # face-check models etc. (git-ignored)
 
+cinematic:                   # text/photo -> cinematic shots (pipeline/cinematic.py)
+  qualities:                 # what each quality choice does (RTX 3050 laptop timings, warm)
+    fast: {ai_resolution: 480, height: 720}                  # ~3 min/shot, upscaled
+    hd:   {ai_resolution: 720, height: 720}                  # ~5-6 min/shot, native 720p
+    best: {ai_resolution: 720, height: 1080, smooth: true}   # ~7-8 min/shot: + RIFE x2 (48 fps), 1080p
+    # AI upscalers: FlashVSR needs a "Sparge" kernel we can't run on Windows/RTX 3050
+    # (tested 2026-12-17). Add `upscale: "seedvr2*1.5"` on a bigger GPU tier.
+
+talking:                     # talking photo: photo + voice -> speaking face (docs/MODELS.md)
+  engine: "sadtalker"        # "sadtalker" (free, Apache/MIT) or "mock" (still photo + voice)
+  sadtalker:                 # install: python scripts/setup_sadtalker.py
+    root: "engine/SadTalker"
+    size: 512                # 256 = faster, 512 = sharper face
+    enhancer: "gfpgan"       # face restorer for crisp detail ("" = off)
+    preprocess: "full"       # keep the whole photo ("crop" = face only)
+    still: true              # calm head: natural for family photos
+    expression_scale: 1.0
+    timeout_s: 1200
+
 storage:
   backend: "local"           # local now → s3 / r2 later (Supabase Storage free tier is only 1 GB)
 

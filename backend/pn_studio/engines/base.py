@@ -14,6 +14,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 ASPECTS = ("9:16", "16:9", "1:1")
 
@@ -95,6 +96,7 @@ class VideoEngine(ABC):
         resolution: int,
         seed: int,
         out_path: Path,
+        extra: dict[str, Any] | None = None,
     ) -> Path:
         """Cinematic mode: text-to-video (image=None) or photo-to-video. Engines that can't
         do text-only raise EngineError."""

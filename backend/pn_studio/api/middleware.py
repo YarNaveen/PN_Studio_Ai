@@ -25,6 +25,8 @@ DEFAULT_RULES: list[tuple[str, str, int, float]] = [
     ("/auth/register", "POST", 5, 600),
     ("/credits/buy", "POST", 10, 60),
     ("/jobs", "POST", 20, 60),  # uploads + actions
+    ("/cinematic", "POST", 20, 60),  # GPU work
+    ("/talking", "POST", 20, 60),
     ("/files/", "*", 600, 60),  # videos load in many range requests
     ("", "*", 240, 60),  # everything else
 ]

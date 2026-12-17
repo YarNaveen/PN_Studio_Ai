@@ -26,6 +26,7 @@ from pn_studio.core.logging import get_logger, job_context
 from pn_studio.db.models import Asset, Job, JobStatus, utcnow
 from pn_studio.engines.base import ASPECTS
 from pn_studio.pipeline.cinematic import CAMERAS, LOOKS
+from pn_studio.pipeline.director import auto_story, plan_story
 from pn_studio.schemas.jobs import JobOut
 from pn_studio.services import credits
 from pn_studio.services.uploads import save_photo
@@ -35,11 +36,26 @@ log = get_logger(__name__)
 CINEMATIC = "cinematic"
 MAX_SHOTS = 4
 SECONDS = (3.0, 4.0, 5.0)  # per shot; longer films = more shots (laptop tier)
+QUALITY = ("best", "hd", "fast")  # see config/settings.yaml cinematic.qualities
 
 
 class PresetOut(BaseModel):
     id: str
     label: str
+
+
+class ShotOut(BaseModel):
+    prompt: str
+    camera: str
+
+
+class PlanIn(BaseModel):
+    idea: str
+    shots: int = 4
+
+
+class PlanOut(BaseModel):
+    shots: list[ShotOut]
 
 
 class CinematicPresetsOut(BaseModel):
@@ -61,6 +77,16 @@ def presets(settings: SettingsDep) -> CinematicPresetsOut:
     )
 
 
+@router.post("/cinematic/plan", response_model=PlanOut)
+def plan(body: PlanIn) -> PlanOut:
+    """One idea -> several detailed shots the user can edit before generating."""
+    idea = _clean_text(body.idea, "Idea", max_len=400)
+    if not idea:
+        raise ValidationError("Write your idea first.")
+    shots = plan_story(idea, max(1, min(body.shots, MAX_SHOTS)))
+    return PlanOut(shots=[ShotOut(prompt=p.prompt, camera=p.camera) for p in shots])
+
+
 @router.post("/cinematic", response_model=JobOut, status_code=201)
 async def create_cinematic(
     session: SessionDep,
@@ -72,6 +98,8 @@ async def create_cinematic(
     aspect: Annotated[str, Form()] = "16:9",
     seconds: Annotated[float, Form()] = 4.0,
     letterbox: Annotated[bool, Form()] = True,
+    quality: Annotated[str, Form(description="best, hd or fast")] = "hd",
+    story: Annotated[bool, Form(description="turn a one-line idea into several shots")] = True,
     consent: Annotated[bool, Form()] = False,
     image: Annotated[UploadFile | None, File(description="optional photo = first frame")] = None,
 ) -> JobOut:
@@ -91,6 +119,10 @@ async def create_cinematic(
         clean.append({"prompt": prompt, "camera": camera})
     if not clean:
         raise ValidationError("Describe at least one shot.")
+    if story:
+        clean = auto_story(clean, MAX_SHOTS)
+    if quality not in QUALITY:
+        raise ValidationError("Quality must be best, hd or fast.")
     if look not in LOOKS:
         raise ValidationError("Please choose a look from the list.")
     if aspect not in ASPECTS:
@@ -113,7 +145,13 @@ async def create_cinematic(
         paid=True,
         consent_at=utcnow() if has_image else None,
         params=json.dumps(
-            {"shots": clean, "look": look, "seconds": seconds, "letterbox": letterbox}
+            {
+                "shots": clean,
+                "look": look,
+                "seconds": seconds,
+                "letterbox": letterbox,
+                "quality": quality,
+            }
         ),
     )
     with job_context(job.id):

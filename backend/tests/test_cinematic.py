@@ -82,3 +82,29 @@ def test_cinematic_validation(env: Env) -> None:  # noqa: F811
         headers=H,
     )
     assert no_consent.status_code == 422
+
+
+def test_director_turns_wedding_idea_into_story() -> None:
+    from pn_studio.pipeline.director import auto_story, strip_instruction
+
+    idea = (
+        "create one cinematic weddding videos, with indian culture and make it in "
+        "beautifull mandapam, and peoples, and other with make it celebrating"
+    )
+    shots = auto_story([{"prompt": idea, "camera": "push_in"}], 4)
+    assert len(shots) == 4
+    text = " ".join(s["prompt"] for s in shots).lower()
+    assert "mandapam" in text and "guests" in text and "dancing" in text
+    assert "create" not in text  # instructions never reach the model
+    assert len({s["camera"] for s in shots}) == 4  # varied camera moves
+    real = "a tiger walking slowly through tall golden grass at sunset near a river"
+    assert auto_story(
+        [{"prompt": "Create a cinematic video of " + real, "camera": "pan_left"}]
+    ) == [{"prompt": real, "camera": "pan_left"}]
+    assert strip_instruction("Make a video of a temple at dawn") == "a temple at dawn"
+
+
+def test_plan_endpoint(env: Env) -> None:  # noqa: F811
+    client, *_ = env
+    r = client.post("/api/v1/cinematic/plan", json={"idea": "Diwali night", "shots": 3}, headers=H)
+    assert r.status_code == 200 and len(r.json()["shots"]) == 3

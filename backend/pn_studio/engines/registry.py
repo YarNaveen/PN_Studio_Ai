@@ -12,6 +12,12 @@ from pn_studio.engines.base import TTSEngine, VideoEngine
 from pn_studio.engines.cloud_provider import CloudVideoEngine
 from pn_studio.engines.local_wangp import LocalWanGPEngine, WanGPConfig
 from pn_studio.engines.mock_engine import MockVideoEngine
+from pn_studio.engines.talking import (
+    MockTalkingEngine,
+    SadTalkerConfig,
+    SadTalkerEngine,
+    TalkingEngine,
+)
 from pn_studio.engines.template_ffmpeg import TemplateFFmpegEngine
 from pn_studio.safety.face_check import FaceChecker
 
@@ -62,3 +68,22 @@ def tts_engine(settings: Settings) -> TTSEngine | None:
     voices = dict(settings.raw.get("tts", {}).get("voices", {}))
     engine = PiperTTSEngine(resolve(settings.raw.get("models_dir", "data/models")), voices)
     return engine if engine.is_available() else None
+
+
+def talking_engine(settings: Settings) -> TalkingEngine:
+    """Talking-photo engine (SadTalker), or the mock when off / not installed."""
+    t = settings.raw.get("talking", {})
+    if t.get("engine", "mock") != "sadtalker":
+        return MockTalkingEngine()
+    st = t.get("sadtalker", {})
+    cfg = SadTalkerConfig(
+        root=resolve(st.get("root", "engine/SadTalker")),
+        size=int(st.get("size", 512)),
+        enhancer=st.get("enhancer") or None,
+        preprocess=str(st.get("preprocess", "full")),
+        still=bool(st.get("still", True)),
+        expression_scale=float(st.get("expression_scale", 1.0)),
+        timeout_s=float(st.get("timeout_s", 1200)),
+    )
+    engine = SadTalkerEngine(cfg, settings.path("temp"))
+    return engine if engine.is_available() else MockTalkingEngine()

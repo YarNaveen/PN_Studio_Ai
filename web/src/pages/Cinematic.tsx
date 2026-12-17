@@ -21,8 +21,9 @@ const ASPECTS: { id: string; label: string }[] = [
   { id: "1:1", label: "Square" },
 ];
 
-// Minutes per shot on our current GPU tier (RTX 3050 laptop, measured).
-const MIN_PER_SHOT = 2.5;
+// Rough minutes per shot on the RTX 3050 laptop (first shot is slower).
+const MIN_PER_SHOT = { best: 8, hd: 6, fast: 2.5 } as const;
+type Quality = keyof typeof MIN_PER_SHOT;
 
 const chip = (on: boolean) =>
   `rounded-full px-3.5 py-1.5 text-sm ${on ? "bg-ink text-paper font-bold" : "bg-white/8 text-ink/85 hover:bg-white/15"}`;
@@ -37,6 +38,9 @@ export default function Cinematic() {
   const [aspect, setAspect] = useState("16:9");
   const [seconds, setSeconds] = useState(4);
   const [bars, setBars] = useState(true);
+  const [quality, setQuality] = useState<Quality>("hd");
+  const [idea, setIdea] = useState("");
+  const [planning, setPlanning] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -55,7 +59,20 @@ export default function Cinematic() {
     return error ? <Notice tone="error">{error}</Notice> : <p className="text-slate">Loading…</p>;
 
   const filled = shots.filter((s) => s.prompt.trim());
-  const minutes = Math.ceil(Math.max(1, filled.length) * MIN_PER_SHOT);
+  const minutes = Math.ceil(Math.max(1, filled.length) * MIN_PER_SHOT[quality]);
+  const writeShots = async () => {
+    if (!idea.trim()) return setError("Write your idea first.");
+    setPlanning(true);
+    setError(null);
+    try {
+      const plan = await api.planCinematic(idea, p.max_shots);
+      setShots(plan.shots);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setPlanning(false);
+    }
+  };
   const camLabel = (id: string) => p.cameras.find((c) => c.id === id)?.label ?? id;
   const setShot = (i: number, patch: Partial<ShotDraft>) =>
     setShots(shots.map((s, j) => (j === i ? { ...s, ...patch } : s)));
@@ -79,6 +96,7 @@ export default function Cinematic() {
     form.append("aspect", aspect);
     form.append("seconds", String(seconds));
     form.append("letterbox", String(bars && aspect === "16:9"));
+    form.append("quality", quality);
     if (mode === "photo" && photo) {
       form.append("image", photo);
       form.append("consent", "true");
@@ -149,6 +167,33 @@ export default function Cinematic() {
               </label>
             </div>
           )}
+
+          <div className="mt-6 rounded-xl border border-marigold/30 bg-marigold/5 p-4">
+            <label htmlFor="idea" className="font-bold">
+              Your idea
+            </label>
+            <p className="text-sm text-slate">
+              One line is enough. We write the shots for you: people, place, light and camera.
+            </p>
+            <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+              <input
+                id="idea"
+                value={idea}
+                onChange={(e) => setIdea(e.target.value)}
+                maxLength={400}
+                placeholder="A South Indian wedding in a mandapam, family celebrating"
+                className="flex-1 rounded-lg bg-black/30 px-3 py-2 text-lg placeholder:text-slate/60 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={writeShots}
+                disabled={planning}
+                className="rounded-full bg-marigold px-5 py-2 font-bold text-paper disabled:opacity-60"
+              >
+                {planning ? "Writing…" : "Write my shots"}
+              </button>
+            </div>
+          </div>
 
           <ol className="mt-6 grid gap-4">
             {shots.map((s, i) => (
@@ -235,6 +280,33 @@ export default function Cinematic() {
               </div>
             </fieldset>
             <fieldset>
+              <legend className="font-bold">Quality</legend>
+              <div className="mt-2 flex gap-1.5">
+                {(
+                  [
+                    ["best", "Best 1080p"],
+                    ["hd", "HD 720p"],
+                    ["fast", "Fast"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    type="button"
+                    key={id}
+                    aria-pressed={quality === id}
+                    onClick={() => setQuality(id)}
+                    className={chip(quality === id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {quality === "best" && (
+                <p className="mt-2 text-xs text-white/50">
+                  Full HD 1080p with extra-smooth motion. A little slower than HD.
+                </p>
+              )}
+            </fieldset>
+            <fieldset>
               <legend className="font-bold">Seconds per shot</legend>
               <div className="mt-2 flex gap-1.5">
                 {p.seconds.map((s) => (
@@ -301,7 +373,8 @@ export default function Cinematic() {
             {busy ? "Sending…" : "Generate"}
           </button>
           <p className="mt-3 text-xs text-slate">
-            Made on our own GPU with open-source models. Laptop tier: 480p AI, finished at 720p.
+            Made on our own GPU with open-source models. HD films every shot at 720p; Fast films at
+            480p and sharpens to 720p.
           </p>
         </aside>
       </div>

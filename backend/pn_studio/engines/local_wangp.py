@@ -200,7 +200,8 @@ def get_server(cfg: WanGPConfig, work_dir: Path) -> WanGPServer:
 
 
 @atexit.register
-def _stop_servers() -> None:
+def stop_all_servers() -> None:
+    """Free the GPU (e.g. before another GPU tool such as SadTalker runs)."""
     for server in _SERVERS.values():
         server.stop()
 
@@ -231,6 +232,7 @@ class LocalWanGPEngine(VideoEngine):
         resolution: int,
         seed: int,
         out_path: Path,
+        extra: dict[str, Any] | None = None,
     ) -> Path:
         """image=None -> text-to-video ('T'); else the photo is frame 1 ('S')."""
         if not self.is_available():
@@ -253,6 +255,8 @@ class LocalWanGPEngine(VideoEngine):
                 "num_inference_steps": self.cfg.steps,
                 "seed": seed,
                 "output_filename": "",
+                # finishing done by WanGP itself, e.g. {"temporal_upsampling": "rife*2"}
+                **(extra or {}),
             },
         }
         job_file = job_dir / "job.json"

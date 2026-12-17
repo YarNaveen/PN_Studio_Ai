@@ -28,10 +28,12 @@ from pn_studio.db.session import get_engine, init_db
 from pn_studio.engines import registry
 from pn_studio.engines.base import TemplateEngine, TTSEngine, VideoEngine
 from pn_studio.engines.mock_engine import MockVideoEngine
+from pn_studio.engines.talking import MockTalkingEngine, TalkingEngine
 from pn_studio.pipeline.cinematic import FilmSpec, Shot, make_film
 from pn_studio.pipeline.final import make_final
 from pn_studio.pipeline.job_input import JobInput
 from pn_studio.pipeline.preview import make_previews
+from pn_studio.pipeline.talking import make_talking_photo
 from pn_studio.safety.face_check import FaceChecker
 from pn_studio.services import credits
 from pn_studio.services import jobs as job_service
@@ -60,6 +62,7 @@ class Engines:
     )
     face_checker: Callable[[Settings], FaceChecker | None] = registry.face_checker
     tts: Callable[[Settings], TTSEngine | None] = registry.tts_engine
+    talking: Callable[[Settings], TalkingEngine] = registry.talking_engine
 
 
 class Worker:
@@ -136,10 +139,18 @@ class Worker:
             )
             for i, sh in enumerate(params.get("shots", []))
         ]
+        qualities = self.settings.raw.get("cinematic", {}).get("qualities", {})
+        q = dict(qualities.get(params.get("quality", "hd"), qualities.get("hd", {})))
+        extra = {"temporal_upsampling": "rife*2"} if q.get("smooth") else {}
+        if q.get("upscale"):
+            extra["spatial_upsampling"] = str(q["upscale"])
         spec = FilmSpec(
             shots,
             aspect=job.aspect,
-            height=int(self.settings.raw.get("cinematic", {}).get("height", 720)),
+            height=int(q.get("height", 720)),
+            ai_resolution=int(q.get("ai_resolution", 720)),
+            fps=0 if q.get("smooth") else 24,
+            engine_extra=extra,
             letterbox=bool(params.get("letterbox", True)),
         )
         guard = None
@@ -186,6 +197,62 @@ class Worker:
             if fresh.status != JobStatus.CANCELLED:
                 fresh.status, fresh.progress = JobStatus.DONE, 100
                 fresh.progress_message = "Your cinematic video is ready!"
+                fresh.updated_at = utcnow()
+            s.add(fresh)
+            s.commit()
+
+    def _talking(self, job: Job, inp: JobInput) -> None:
+        """Talking photo: the face in the photo says the message (pipeline/talking.py)."""
+        params = json.loads(job.params or "{}")
+        if not inp.photos:
+            raise PNStudioError("talking photo job has no photo")
+        photo = inp.photos[0]
+        engine = self.engines.talking(self.settings)
+        face_check = None
+        checker = self.engines.face_checker(self.settings)
+        if engine.name != "mock":
+            # Faces stay real: AI only when we can verify the face afterwards.
+            if checker is not None and checker.available and checker.photo_has_face(photo):
+                fc = checker
+
+                def face_check(p: Path, clip: Path) -> tuple[bool, float]:
+                    r = fc.check(p, clip)
+                    return r.passed, float(r.score or 0.0)
+
+                from pn_studio.engines.local_wangp import stop_all_servers
+
+                stop_all_servers()  # one GPU tool at a time on small GPUs
+            else:
+                log.info("talking: no verifiable face in the photo -> still photo + voice")
+                engine = MockTalkingEngine()
+        audio = params.get("audio")
+        update = self._progress(job.id)
+        out = self.storage.job_dir("outputs", job.id) / "talking.mp4"
+        result = make_talking_photo(
+            engine,
+            photo,
+            out,
+            self.storage.work_dir(job.id),
+            text=params.get("text"),
+            language=str(params.get("language", job.language or "en")),
+            tts=self.engines.tts(self.settings),
+            audio=self.storage.abs(audio) if audio else None,
+            face_check=face_check,
+            progress=update,
+        )
+        with Session(self.db) as s:
+            row = self._render_row(job.id, "final", result.path, "talking")
+            row.ai_clips = 1 if result.ai else 0
+            row.ai_fallbacks = result.note[:1000]
+            row.engine_used = f"talking:{engine.name}"
+            if result.face_score is not None:
+                row.face_score = round(result.face_score, 3)
+            s.add(row)
+            fresh = job_service.get_job(s, job.id)
+            credits.settle(s, fresh, used=result.ai)
+            if fresh.status != JobStatus.CANCELLED:
+                fresh.status, fresh.progress = JobStatus.DONE, 100
+                fresh.progress_message = "Your talking photo is ready!"
                 fresh.updated_at = utcnow()
             s.add(fresh)
             s.commit()
@@ -324,6 +391,8 @@ class Worker:
                     self._previews(job, inp)
                 elif job.status == JobStatus.RENDERING_FINAL and job.occasion == "cinematic":
                     self._cinematic(job, inp)
+                elif job.status == JobStatus.RENDERING_FINAL and job.occasion == "talking":
+                    self._talking(job, inp)
                 elif job.status == JobStatus.RENDERING_FINAL:
                     self._final(job, inp)
                 log.info("job stage done in %.1f s", time.monotonic() - started)
@@ -397,9 +466,8 @@ def main() -> int:
     init_db(db)
     engines = Engines()
     if args.engine == "mock":
-        from pn_studio.engines.mock_engine import MockVideoEngine
-
         engines.video = lambda _s, _a: MockVideoEngine()
+        engines.talking = lambda _s: MockTalkingEngine()
     w = Worker(s, db, engines)
     try:
         if args.once:

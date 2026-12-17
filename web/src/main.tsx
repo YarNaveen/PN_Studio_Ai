@@ -5,6 +5,7 @@ import { MeProvider } from "./api/useMe";
 import Layout from "./components/Layout";
 import Admin from "./pages/Admin";
 import Cinematic from "./pages/Cinematic";
+import Talking from "./pages/Talking";
 import Create from "./pages/Create";
 import Credits from "./pages/Credits";
 import Home from "./pages/Home";
@@ -33,6 +34,7 @@ createRoot(document.getElementById("root")!).render(
             <Route index element={<Home />} />
             <Route path="create" element={<Create />} />
             <Route path="cinematic" element={<Cinematic />} />
+            <Route path="talking" element={<Talking />} />
             <Route path="jobs/:id" element={<JobPage />} />
             <Route path="videos" element={<MyVideos />} />
             <Route path="admin" element={<Admin />} />

@@ -9,6 +9,7 @@ pipeline can be tested end-to-end. Options let tests simulate failures:
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from pn_studio.core.errors import EngineError, OutOfMemoryError
 from pn_studio.core.tools import run_ffmpeg
@@ -34,6 +35,7 @@ class MockVideoEngine(VideoEngine):
         resolution: int,
         seed: int,
         out_path: Path,
+        extra: dict[str, Any] | None = None,
     ) -> Path:
         if image is not None:
             return self.animate(image, prompt, seconds, resolution, seed, out_path)

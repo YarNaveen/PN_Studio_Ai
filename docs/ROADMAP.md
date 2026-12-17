@@ -108,8 +108,34 @@ Checkboxes here are the **source of truth** for progress. Tick only when done an
 - [x] `/review` pass
 
 ## Phase 10 – Deployment prep
-- [ ] Dockerfiles + docker-compose (backend, GPU worker, web, nginx)
+- [x] Dockerfiles + docker-compose (backend, GPU worker, web, nginx)
 - [ ] Linux GPU server guide
 - [ ] Postgres + Redis + S3/R2 switches via config
 - [ ] M&M mobile app integration guide
 - [ ] Optional cloud premium engine plug-in design
+
+Pro Studio plan (docs/PRO_STUDIO_PLAN.md):
+
+## Phase 11 – Pro generation modes
+- [x] Text to video + photo to video (cinematic mode), 12 camera moves, 7 film looks, cinema bars
+- [x] Story director: one-line idea -> 4-5 planned shots ("Write my shots")
+- [x] Quality: Fast / HD 720p (default) / Best 1080p 48 fps (RIFE)
+- [ ] Variations (2-4 takes of a shot, pick the best)
+- [ ] Bigger models per tier: LTX-2 with sound (needs ~35 GB disk), Wan2.2 14B (gpu24)
+
+## Phase 12 – Story, audio, finishing
+- [x] Talking photo (SadTalker): typed message in 9 languages or own recording, face check + fallback
+- [ ] Better lip-sync on videos (MuseTalk)
+- [ ] Prompt enhancer (Ollama, local) · storyboard page · automatic quality check / re-takes
+- [ ] Songs with Indian-language singing (ACE-Step, gpu24)
+
+## Phase 13 – Pro Studio UI
+- [x] Dark studio UI, Cinematic page, Talking photo page
+- [ ] Storyboard, side-by-side takes, history per project
+
+## Phase 14 – Benchmarks + GPU tiers
+- [x] Model licences + fit recorded (docs/MODELS.md)
+- [ ] docs/BENCHMARKS.md: same prompts on laptop / gpu24 / gpu80
+
+## Phase 15 – Launch readiness
+- [ ] Licence re-check (Hindi voice, LatentSync, LTX-2 revenue cap), region switch for Hunyuan (India only)
