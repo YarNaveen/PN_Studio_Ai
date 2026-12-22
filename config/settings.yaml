@@ -46,6 +46,10 @@ wangp:                       # local AI engine (Phase 2/3)
   extra_cli_args: ["--perc-reserved-mem-max", "0.25", "--vram-allocator", "default"]
   persistent: true           # one warm WanGP process: 1st clip ~155 s, next clips ~128 s (RTX 3050)
   idle_shutdown_s: 600       # free the RAM/VRAM after 10 min without AI work
+  # Where WanGP keeps model files. NEW downloads go to the first folder (big models on D:,
+  # C: stays free for Windows); models already in engine/Wan2GP/ckpts are still found.
+  # Empty list = WanGP default (ckpts/). Docker/Linux: override in settings.docker.yaml.
+  model_dirs: ["D:/PN_Studio_models/ckpts", "ckpts", "."]
 
 gpu:
   max_concurrent_jobs: 1     # never run two GPU jobs together

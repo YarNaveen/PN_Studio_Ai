@@ -45,9 +45,9 @@ def mock_purchase(session: Session, settings: Settings, user_id: str, pack: str)
     return balance(session, user_id)
 
 
-def reserve(session: Session, settings: Settings, job: Job) -> int:
-    """Hold the AI cost for this job. Raises if the balance is too low."""
-    cost = int(settings.raw["credits"]["final_ai_cost"])
+def reserve(session: Session, settings: Settings, job: Job, cost: int | None = None) -> int:
+    """Hold the AI cost for this job (default: one final film). Raises if too low."""
+    cost = int(settings.raw["credits"]["final_ai_cost"]) if cost is None else cost
     if balance(session, job.user_id) < cost:
         raise ConflictError(
             f"You need {cost} credits for AI motion. Choose the free version or buy credits."

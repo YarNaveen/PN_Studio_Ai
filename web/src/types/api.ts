@@ -130,5 +130,7 @@ export interface CinematicPresets {
   looks: { id: string; label: string }[];
   seconds: number[];
   max_shots: number;
-  cost: number;
+  lengths: number[]; // one continuous take: 10, 30, 60 s
+  cost: number; // credits per `shots_per_price` windows
+  shots_per_price: number;
 }

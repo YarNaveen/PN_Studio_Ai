@@ -44,6 +44,7 @@ def video_engine(settings: Settings, aspect: str = "16:9") -> VideoEngine:
         extra_cli_args=tuple(str(a) for a in w.get("extra_cli_args", [])),
         persistent=bool(w.get("persistent", True)),
         idle_shutdown_s=float(w.get("idle_shutdown_s", 600)),
+        model_dirs=tuple(str(d) for d in w.get("model_dirs", [])),  # relative to WanGP root
     )
     return LocalWanGPEngine(cfg, settings.path("temp"), aspect=aspect)
 

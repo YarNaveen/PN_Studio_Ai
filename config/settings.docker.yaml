@@ -6,3 +6,6 @@ auth:
   require_login: true        # production: every user signs in
 credits:
   mock_purchases: false      # never fake purchases on a real server
+
+wangp:
+  model_dirs: []             # Linux/Docker: WanGP default ckpts/ (mounted volume ./engine-ckpts)

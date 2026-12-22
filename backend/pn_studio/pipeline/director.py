@@ -83,6 +83,15 @@ def _wedding(text: str) -> list[PlannedShot]:
             "drone",
         ),
         PlannedShot(
+            "Women of the family laughing while applying mehendi and haldi, bright yellow and "
+            "orange decorations, morning light",
+            "pan_right",
+        ),
+        PlannedShot(
+            f"{c['groom']} arriving at the venue, relatives cheering and dancing around him",
+            "pull_out",
+        ),
+        PlannedShot(
             f"A joyful crowd of relatives dancing in a wedding procession, {c['music']}, "
             "people laughing and clapping, flower petals in the air",
             "handheld",
@@ -93,6 +102,16 @@ def _wedding(text: str) -> list[PlannedShot]:
         PlannedShot(
             f"Close-up of {c['bride']}, smiling shyly with happy tears, guests blessing her",
             "push_in",
+        ),
+        PlannedShot(
+            "Elders of the family blessing the couple with folded hands, emotional smiles, "
+            "flower garlands",
+            "orbit_right",
+        ),
+        PlannedShot(
+            "A long table of wedding feast served on banana leaves, families eating and "
+            "laughing together",
+            "pan_left",
         ),
         PlannedShot(
             f"{c['bride']} and {c['groom']} standing together as family throws rose petals, "
@@ -197,6 +216,7 @@ def plan_story(idea: str, shots: int = 4) -> list[PlannedShot]:
         plan = _wedding(text)
     else:
         plan = next((p for keys, p in THEMES if _has(text, *keys)), [])
+    people = bool(plan)  # our theme stories are about families and friends
     if not plan:
         plan = [
             PlannedShot(
@@ -204,12 +224,63 @@ def plan_story(idea: str, shots: int = 4) -> list[PlannedShot]:
             ),
             PlannedShot(f"{scene}, natural movement, rich detail", "pan_right"),
             PlannedShot(f"Close-up detail shot, {scene}, shallow depth of field", "push_in"),
+            PlannedShot(f"People enjoying the moment, {scene}, candid and natural", "handheld"),
+            PlannedShot(f"{scene}, at golden hour, warm sunlight and long shadows", "orbit_right"),
             PlannedShot(f"{scene}, final wide shot as the light glows", "pull_out"),
         ]
-    shots = max(1, min(shots, len(plan)))
-    # keep the first and last shot (opening + ending), fill the middle in order
-    picked = plan[: shots - 1] + [plan[-1]] if shots < len(plan) else plan
-    return picked[:shots]
+    shots = max(1, min(shots, MAX_PLANNED))
+    if shots <= len(plan):
+        # keep the first and last shot (opening + ending), fill the middle in order
+        picked = plan[: shots - 1] + [plan[-1]] if shots < len(plan) else plan
+        return picked[:shots]
+    return _expand(plan, shots, people)
+
+
+MAX_PLANNED = 36  # 3 minutes of 5 s shots
+
+# How a film crew covers one moment from several angles (prefix, camera).
+COVERAGE: list[tuple[str, str]] = [
+    ("Medium shot", "pan_left"),
+    ("Close-up of happy faces", "push_in"),
+    ("Detail shot of hands, flowers and decorations", "static"),
+    ("Slow motion moment", "slow_motion"),
+    ("Handheld shot moving among the people", "handheld"),
+    ("High wide view from above", "drone"),
+    ("Reaction shot of family members smiling", "orbit_left"),
+]
+# For ideas without people (a tiger, a temple at dawn...): neutral angles only.
+NEUTRAL_COVERAGE: list[tuple[str, str]] = [
+    ("Medium shot", "pan_left"),
+    ("Close-up", "push_in"),
+    ("Detail shot", "static"),
+    ("Slow motion moment", "slow_motion"),
+    ("Handheld shot", "handheld"),
+    ("High wide view from above", "drone"),
+    ("Side angle", "orbit_left"),
+]
+SHOT_TYPE = re.compile(
+    r"^(wide establishing shot|close-up detail shot|close-up|wide shot|medium shot)\s*(of|,)?\s*",
+    re.IGNORECASE,
+)
+
+
+def _expand(plan: list[PlannedShot], shots: int, people: bool = True) -> list[PlannedShot]:
+    """More shots than story moments: film each moment from several angles, in story order.
+    Extra shots go to the middle moments; the opening and the finale stay single and first/last."""
+    per = [1] * len(plan)
+    middle = list(range(1, len(plan) - 1)) or list(range(len(plan)))
+    for i in range(shots - len(plan)):
+        per[middle[i % len(middle)]] += 1
+    coverage = COVERAGE if people else NEUTRAL_COVERAGE
+    out: list[PlannedShot] = []
+    for beat, count in zip(plan, per, strict=True):
+        out.append(beat)
+        subject = SHOT_TYPE.sub("", beat.prompt).strip(" ,")
+        subject = subject[:1].lower() + subject[1:]  # "Medium shot, a joyful crowd ..."
+        for k in range(count - 1):
+            prefix, camera = coverage[(len(out) + k) % len(coverage)]
+            out.append(PlannedShot(f"{prefix}, {subject}", camera))
+    return out
 
 
 LEADING_INSTRUCTION = re.compile(

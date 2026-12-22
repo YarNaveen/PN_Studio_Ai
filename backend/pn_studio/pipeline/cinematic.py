@@ -12,10 +12,13 @@ Honest limits (docs/DECISIONS.md #58): on the 6 GB laptop the model is Wan2.2 TI
 
 from __future__ import annotations
 
+import json
+import math
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from pn_studio.core.logging import get_logger
 from pn_studio.core.tools import probe_duration, run_ffmpeg
@@ -118,9 +121,28 @@ class FilmSpec:
     grain: bool = True
     music: Path | None = None
     fps: int = 24  # 0 = keep the clip's own rate (e.g. 48 fps after RIFE x2)
-    engine_extra: dict[str, str] = field(default_factory=dict)  # e.g. RIFE / AI upscaler
+    engine_extra: dict[str, Any] = field(default_factory=dict)  # e.g. RIFE / AI upscaler
     auto_music: bool = True  # pick a soundtrack from the look when `music` is None
     extra: dict[str, str] = field(default_factory=dict)
+    # One continuous take of `length` seconds (no cuts): the AI extends the video window by
+    # window (~5 s each); shot i's prompt guides window i. Otherwise: separate shots, joined.
+    continuous: bool = False
+    length: float = 0.0
+    retakes: int = 1  # face changed -> film again with a new seed before the gentle fallback
+
+
+# Wan2.2 5B sliding windows: 121 frames (~5 s at 24 fps), 5 frames shared between windows.
+WINDOW_FRAMES = 121
+WINDOW_OVERLAP = 5
+WINDOW_SECONDS = (WINDOW_FRAMES - WINDOW_OVERLAP) / 24
+
+
+def windows_for(seconds: float) -> int:
+    """How many ~5 s windows a continuous take of `seconds` needs (= prompt lines to write)."""
+    frames = int(round(seconds * 24 / 4)) * 4 + 1
+    if frames <= WINDOW_FRAMES:
+        return 1
+    return 1 + math.ceil((frames - WINDOW_FRAMES) / (WINDOW_FRAMES - WINDOW_OVERLAP))
 
 
 def build_prompt(shot: Shot) -> str:
@@ -174,10 +196,25 @@ def finish_shot(raw: Path, spec: FilmSpec, look: str, out: Path) -> Path:
     return out
 
 
+JOIN_GROUP = 8  # shots cross-faded in one FFmpeg run
+
+
 def join_shots(clips: list[Path], out: Path, music: Path | None, fade: float = 0.6) -> Path:
-    """Cross-fade the shots into one film; optional music with fade in/out."""
+    """Cross-fade the shots into one film; optional music with fade in/out.
+
+    Long films (up to 36 shots) are joined in groups of JOIN_GROUP first, so FFmpeg never
+    decodes dozens of videos at once."""
     if len(clips) == 1 and music is None:
         shutil.copyfile(clips[0], out)
+        return out
+    if len(clips) > JOIN_GROUP:
+        parts = []
+        for g in range(0, len(clips), JOIN_GROUP):
+            part = out.with_name(f"{out.stem}_part{g // JOIN_GROUP}.mp4")
+            parts.append(join_shots(clips[g : g + JOIN_GROUP], part, None, fade))
+        join_shots(parts, out, music, fade)
+        for part in parts:
+            part.unlink(missing_ok=True)
         return out
     args: list[str] = []
     for c in clips:
@@ -203,7 +240,7 @@ def join_shots(clips: list[Path], out: Path, music: Path | None, fade: float = 0
     run_ffmpeg(
         [*args, *maps, "-c:v", "libx264", "-crf", "18", "-t", f"{total:.3f}",
          "-movflags", "+faststart", str(out)],
-        timeout_s=600,
+        timeout_s=max(600.0, total * 15),
     )  # fmt: skip
     return out
 
@@ -237,14 +274,27 @@ def make_film(
     With a photo, `face_guard` checks the face stayed the same; if not, the shot is replaced
     by a gentle photo move from `fallback` (faces stay real - golden rule 6)."""
     work_dir.mkdir(parents=True, exist_ok=True)
+    if spec.continuous:
+        return _make_continuous(engine, spec, work_dir, out, progress, face_guard, fallback)
     finished: list[Path] = []
     result = FilmResult(out, finished, [])
     for i, shot in enumerate(spec.shots):
         prompt = build_prompt(shot)
         result.prompts.append(prompt)
-        log.info("cinematic shot %d/%d: %s", i + 1, len(spec.shots), prompt)
         if progress is not None:
             progress(i, len(spec.shots))
+        # Resume: long films (up to 3 min = 36 shots, hours of GPU time) survive a crash or
+        # restart. A shot is reused only if it was finished with exactly the same settings.
+        key = json.dumps([prompt, shot.seed, shot.seconds, shot.look, str(shot.image),
+                          spec.ai_resolution, spec.height, spec.aspect, spec.letterbox,
+                          spec.grain, spec.fps, spec.engine_extra], default=str)  # fmt: skip
+        done_file, shot_file = work_dir / f"shot_{i}.done", work_dir / f"shot_{i}.mp4"
+        if shot_file.exists() and done_file.exists() and done_file.read_text("utf-8") == key:
+            log.info("cinematic shot %d/%d: already filmed, reused", i + 1, len(spec.shots))
+            finished.append(shot_file)
+            result.ai_shots += 1
+            continue
+        log.info("cinematic shot %d/%d: %s", i + 1, len(spec.shots), prompt)
         raw = engine.generate(
             prompt=prompt,
             image=shot.image,
@@ -268,14 +318,76 @@ def make_film(
                     shot.image, prompt, shot.seconds, spec.ai_resolution, shot.seed,
                     work_dir / f"safe_{i}.mp4",
                 )  # fmt: skip
-        finished.append(finish_shot(raw, spec, shot.look, work_dir / f"shot_{i}.mp4"))
+        finished.append(finish_shot(raw, spec, shot.look, shot_file))
+        done_file.write_text(key, encoding="utf-8")
+        raw.unlink(missing_ok=True)  # keep the disk small on long films
     out.parent.mkdir(parents=True, exist_ok=True)
-    music = spec.music
-    if music is None and spec.auto_music and spec.shots:
-        from pn_studio.engines.music import music_for
+    join_shots(finished, out, _music(spec, work_dir))
+    return result
 
-        total = sum(s.seconds for s in spec.shots) + 1
-        mood = LOOK_MOOD.get(spec.shots[0].look, "calm")
-        music = music_for(mood, total, work_dir / "music", seed=spec.shots[0].seed)
-    join_shots(finished, out, music)
+
+def _music(spec: FilmSpec, work_dir: Path) -> Path | None:
+    if spec.music is not None or not spec.auto_music or not spec.shots:
+        return spec.music
+    from pn_studio.engines.music import music_for
+
+    total = (spec.length or sum(s.seconds for s in spec.shots)) + 1
+    mood = LOOK_MOOD.get(spec.shots[0].look, "calm")
+    return music_for(mood, total, work_dir / "music", seed=spec.shots[0].seed)
+
+
+def _make_continuous(
+    engine: VideoEngine,
+    spec: FilmSpec,
+    work_dir: Path,
+    out: Path,
+    progress: Callable[[int, int], None] | None,
+    face_guard: FaceGuard | None,
+    fallback: VideoEngine | None,
+) -> FilmResult:
+    """One unbroken AI take of spec.length seconds: one prompt line per ~5 s window."""
+    first = spec.shots[0]
+    seconds = spec.length or sum(s.seconds for s in spec.shots)
+    lines = [build_prompt(s).replace("\n", " ") for s in spec.shots[: windows_for(seconds)]]
+    result = FilmResult(out, [], lines)
+    log.info("cinematic take: %.0f s, %d windows", seconds, windows_for(seconds))
+    if progress is not None:
+        progress(0, 1)
+    extra: dict[str, Any] = {
+        **spec.engine_extra,
+        "multi_prompts_gen_type": "W",  # WanGP: each line guides one sliding window
+        "sliding_window_size": WINDOW_FRAMES,
+        "sliding_window_overlap": WINDOW_OVERLAP,
+    }
+    ok = True
+    for attempt in range(1 + max(0, spec.retakes)):
+        raw = engine.generate(
+            prompt="\n".join(lines),
+            image=first.image,
+            seconds=seconds,
+            resolution=spec.ai_resolution,
+            seed=first.seed + 1000 * attempt,
+            out_path=work_dir / f"take_raw{attempt}.mp4",
+            extra=extra,
+        )
+        run = getattr(engine, "last_run", None)
+        result.gpu_seconds += float(getattr(run, "gpu_seconds", 0.0) or 0.0)
+        result.ai_shots = 1
+        if first.image is None or face_guard is None:
+            break
+        ok, score = face_guard(first.image, raw)
+        if score is not None:
+            result.face_scores.append(score)
+        if ok:
+            break
+        log.info("cinematic take: face changed (score %s) -> re-take %d", score, attempt + 1)
+    if first.image is not None and not ok and fallback is not None:
+        result.fallbacks.append("face changed -> photo motion")
+        result.ai_shots = 0
+        raw = fallback.animate(first.image, lines[0], seconds, spec.ai_resolution,
+                               first.seed, work_dir / "take_safe.mp4")  # fmt: skip
+    take = finish_shot(raw, spec, first.look, work_dir / "take.mp4")
+    result.shots.append(take)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    join_shots([take], out, _music(spec, work_dir))
     return result

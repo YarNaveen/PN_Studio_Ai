@@ -33,6 +33,10 @@ needs_ffmpeg = pytest.mark.skipif(find_tool("ffmpeg") is None, reason="ffmpeg no
 
 class PassingFaceChecker:
     available = True
+    has_face = True
+
+    def photo_has_face(self, photo: Path) -> bool:
+        return self.has_face
 
     def check(self, photo: Path, clip: Path, samples: int = 5) -> FaceCheckResult:
         return FaceCheckResult(True, 0.8, samples)

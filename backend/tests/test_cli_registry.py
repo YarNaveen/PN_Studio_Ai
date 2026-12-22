@@ -22,6 +22,10 @@ def test_registry_builds_engines_from_config(tmp_path: Path) -> None:
     eng = registry.video_engine(s, aspect="9:16")
     assert isinstance(eng, LocalWanGPEngine)
     assert "--vram-allocator" in eng.cfg.cli_args  # App Control workaround stays configured
+    s.raw["wangp"]["model_dirs"] = ["D:/models", "ckpts"]
+    eng = registry.video_engine(s)
+    assert isinstance(eng, LocalWanGPEngine)
+    assert eng.cfg.model_dirs == ("D:/models", "ckpts")  # kept relative to WanGP, not resolved
     s.raw["engines"]["tts"] = "none"
     assert registry.tts_engine(s) is None
     presets, order = registry.load_presets()

@@ -13,6 +13,7 @@ from __future__ import annotations
 import atexit
 import collections
 import json
+import math
 import queue
 import re
 import shutil
@@ -60,6 +61,7 @@ class WanGPConfig:
     extra_cli_args: tuple[str, ...] = ()
     persistent: bool = True  # keep models loaded between clips
     idle_shutdown_s: float = 600
+    model_dirs: tuple[str, ...] = ()  # where WanGP keeps models; new downloads go to the first
 
     @property
     def cli_args(self) -> list[str]:
@@ -99,7 +101,13 @@ class WanGPServer:
         out_dir.mkdir(parents=True, exist_ok=True)
         init = out_dir / "init.json"
         init.write_text(
-            json.dumps({"output_dir": str(out_dir / "out"), "cli_args": self.cfg.cli_args}),
+            json.dumps(
+                {
+                    "output_dir": str(out_dir / "out"),
+                    "cli_args": self.cfg.cli_args,
+                    "model_dirs": list(self.cfg.model_dirs),
+                }
+            ),
             encoding="utf-8",
         )
         log.info("starting WanGP server (models load on the first clip)")
@@ -244,6 +252,7 @@ class LocalWanGPEngine(VideoEngine):
         job: dict[str, Any] = {
             "output_dir": str(job_dir / "out"),
             "cli_args": self.cfg.cli_args,
+            "model_dirs": list(self.cfg.model_dirs),
             "settings": {
                 "model_type": self.cfg.model_type,
                 "prompt": prompt,
@@ -269,7 +278,9 @@ class LocalWanGPEngine(VideoEngine):
             self.cfg.steps,
             seed,
         )
-        result, output = self._execute(job_file, job_dir)
+        # Long continuous videos (sliding windows of ~5 s): the normal limit per 5 s of video.
+        timeout = self.cfg.timeout_s * max(1, math.ceil(seconds / 5))
+        result, output = self._execute(job_file, job_dir, timeout)
         errors = " | ".join(result.get("errors", [])) or output[-800:]
         gpu_s = float(result.get("seconds", 0.0))
         vram = result.get("vram_peak_mb")
@@ -288,13 +299,14 @@ class LocalWanGPEngine(VideoEngine):
         shutil.rmtree(job_dir / "out", ignore_errors=True)
         return out_path
 
-    def _execute(self, job_file: Path, job_dir: Path) -> tuple[dict[str, Any], str]:
+    def _execute(
+        self, job_file: Path, job_dir: Path, timeout_s: float | None = None
+    ) -> tuple[dict[str, Any], str]:
         """Run one job: via the warm server (default) or a one-off subprocess."""
+        timeout_s = timeout_s or self.cfg.timeout_s
         try:
             if self.cfg.persistent:
-                result, output = get_server(self.cfg, self.work_dir).run(
-                    job_file, self.cfg.timeout_s
-                )
+                result, output = get_server(self.cfg, self.work_dir).run(job_file, timeout_s)
             else:
                 proc = subprocess.run(
                     [str(self.cfg.python), str(RUNNER), str(job_file)],
@@ -303,14 +315,14 @@ class LocalWanGPEngine(VideoEngine):
                     text=True,
                     encoding="utf-8",
                     errors="replace",
-                    timeout=self.cfg.timeout_s,
+                    timeout=timeout_s,
                     check=False,
                 )
                 output = proc.stdout + "\n" + proc.stderr
                 result = self._parse(proc.stdout)
         except (subprocess.TimeoutExpired, TimeoutError) as exc:
             self._record(0, 0, None, 0, False, "timeout")
-            raise EngineError(f"WanGP timed out after {self.cfg.timeout_s:.0f}s") from exc
+            raise EngineError(f"WanGP timed out after {timeout_s:.0f}s") from exc
         (job_dir / "wangp.log").write_text(output, encoding="utf-8")
         return result, output
 

@@ -152,13 +152,20 @@ class Worker:
             fps=0 if q.get("smooth") else 24,
             engine_extra=extra,
             letterbox=bool(params.get("letterbox", True)),
+            continuous=bool(params.get("length")),
+            length=float(params.get("length") or 0),
         )
         guard = None
         engine: VideoEngine = video
         if photo is not None:
-            # Same face rule as family films: AI only when we can verify the face afterwards.
+            # Real AI motion from the photo (like Flow / Higgsfield), never a slideshow zoom.
+            # Faces stay real: with a face we check it afterwards (re-take, then gentle move).
+            # A photo without faces (landscape, temple, product) has nothing to protect.
             checker = self.engines.face_checker(self.settings)
-            if checker is not None and checker.available and checker.photo_has_face(photo):
+            if checker is None or not checker.available:
+                log.info("cinematic: face checker missing -> photo motion only (faces stay real)")
+                engine = MockVideoEngine()
+            elif checker.photo_has_face(photo):
                 fc = checker
 
                 def guard(p: Path, clip: Path) -> tuple[bool, float | None]:
@@ -166,8 +173,7 @@ class Worker:
                     return r.passed, r.score
 
             else:
-                log.info("cinematic: no verifiable face in the photo -> photo motion only")
-                engine = MockVideoEngine()
+                log.info("cinematic: no face in the photo -> full AI motion, no face check")
 
         update = self._progress(job.id)
         out = self.storage.job_dir("outputs", job.id) / "cinematic.mp4"
@@ -177,7 +183,10 @@ class Worker:
             self.storage.work_dir(job.id),
             out,
             progress=lambda i, n: update(
-                5 + int(85 * i / max(n, 1)), f"Filming shot {i + 1} of {n}..."
+                5 + int(85 * i / max(n, 1)),
+                "Filming your video in one take..."
+                if spec.continuous
+                else f"Filming shot {i + 1} of {n}...",
             ),
             face_guard=guard,
             fallback=MockVideoEngine(),  # gentle zoom on the real photo

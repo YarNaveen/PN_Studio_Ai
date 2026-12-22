@@ -49,3 +49,119 @@ html {
     animation: none !important;
   }
 }
+
+/* Camera-move preview tiles (Cinematic picker): the little scene acts out the move on
+   hover / keyboard focus. Reduced motion: the rule above switches every animation off. */
+.cam-tile .cam-scene {
+  transform-origin: 50% 60%;
+}
+.cam-tile:hover .cam-scene,
+.cam-tile:focus-visible .cam-scene,
+.cam-tile[aria-pressed="true"] .cam-scene {
+  animation: var(--cam-move) 2.4s ease-in-out infinite alternate;
+}
+@keyframes cam-push_in {
+  to {
+    transform: scale(1.35);
+  }
+}
+@keyframes cam-pull_out {
+  from {
+    transform: scale(1.35);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes cam-pan_left {
+  from {
+    transform: scale(1.2) translateX(8%);
+  }
+  to {
+    transform: scale(1.2) translateX(-8%);
+  }
+}
+@keyframes cam-pan_right {
+  from {
+    transform: scale(1.2) translateX(-8%);
+  }
+  to {
+    transform: scale(1.2) translateX(8%);
+  }
+}
+@keyframes cam-tilt_up {
+  from {
+    transform: scale(1.2) translateY(-8%);
+  }
+  to {
+    transform: scale(1.2) translateY(8%);
+  }
+}
+@keyframes cam-crane_up {
+  from {
+    transform: scale(1.1) translateY(-10%);
+  }
+  to {
+    transform: scale(1.3) translateY(10%);
+  }
+}
+@keyframes cam-drone {
+  from {
+    transform: scale(1.4) rotate(-4deg);
+  }
+  to {
+    transform: scale(1) rotate(4deg);
+  }
+}
+@keyframes cam-orbit_left {
+  from {
+    transform: perspective(200px) rotateY(18deg) scale(1.15);
+  }
+  to {
+    transform: perspective(200px) rotateY(-18deg) scale(1.15);
+  }
+}
+@keyframes cam-orbit_right {
+  from {
+    transform: perspective(200px) rotateY(-18deg) scale(1.15);
+  }
+  to {
+    transform: perspective(200px) rotateY(18deg) scale(1.15);
+  }
+}
+@keyframes cam-handheld {
+  0% {
+    transform: scale(1.15) translate(0, 0) rotate(0);
+  }
+  25% {
+    transform: scale(1.15) translate(2%, -1%) rotate(0.6deg);
+  }
+  50% {
+    transform: scale(1.15) translate(-1%, 2%) rotate(-0.5deg);
+  }
+  75% {
+    transform: scale(1.15) translate(-2%, -1%) rotate(0.4deg);
+  }
+  100% {
+    transform: scale(1.15) translate(1%, 1%) rotate(0);
+  }
+}
+@keyframes cam-slow_motion {
+  to {
+    transform: scale(1.08);
+    filter: blur(0.4px);
+  }
+}
+@keyframes cam-static {
+  to {
+    transform: none;
+  }
+}
+
+/* Composer bar docked at the bottom of the studio. */
+.composer {
+  background: rgb(22 17 18 / 0.86);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  backdrop-filter: blur(22px);
+  box-shadow: 0 -20px 60px rgb(0 0 0 / 0.55);
+}

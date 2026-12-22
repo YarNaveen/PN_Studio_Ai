@@ -58,13 +58,23 @@ def _stub_blocked_audio_libs() -> None:
 def _init_session(cfg: dict[str, object]) -> object:
     from shared.api import init
 
-    return init(
+    session = init(
         root=Path.cwd(),
         output_dir=Path(str(cfg["output_dir"])),
         cli_args=[str(a) for a in cfg.get("cli_args", [])],  # type: ignore[attr-defined]
         console_output=True,
         console_isatty=False,
     )
+    model_dirs = [str(d) for d in cfg.get("model_dirs", []) or []]  # type: ignore[attr-defined]
+    if model_dirs:
+        # New model downloads go to the FIRST folder (e.g. a second disk); files already
+        # in the others (WanGP's ckpts/) are still found.
+        from shared.utils import files_locator
+
+        for d in model_dirs[:1]:
+            Path(d).mkdir(parents=True, exist_ok=True)
+        files_locator.set_checkpoints_paths(model_dirs)
+    return session
 
 
 def _run_task(session: object, job: dict[str, object]) -> dict[str, object]:

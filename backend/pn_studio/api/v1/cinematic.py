@@ -7,6 +7,7 @@ so the queue, progress, job page, credits and file links all work unchanged.
 from __future__ import annotations
 
 import json
+import math
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
@@ -25,7 +26,7 @@ from pn_studio.core.errors import ConflictError, ValidationError
 from pn_studio.core.logging import get_logger, job_context
 from pn_studio.db.models import Asset, Job, JobStatus, utcnow
 from pn_studio.engines.base import ASPECTS
-from pn_studio.pipeline.cinematic import CAMERAS, LOOKS
+from pn_studio.pipeline.cinematic import CAMERAS, LOOKS, windows_for
 from pn_studio.pipeline.director import auto_story, plan_story
 from pn_studio.schemas.jobs import JobOut
 from pn_studio.services import credits
@@ -34,8 +35,10 @@ from pn_studio.services.uploads import save_photo
 router = APIRouter(tags=["cinematic"], dependencies=[Depends(require_api_key)])
 log = get_logger(__name__)
 CINEMATIC = "cinematic"
-MAX_SHOTS = 4
-SECONDS = (3.0, 4.0, 5.0)  # per shot; longer films = more shots (laptop tier)
+MAX_SHOTS = 36  # 3 minutes of 5 s shots
+SECONDS = (3.0, 4.0, 5.0)  # per shot; longer films = more shots
+LENGTHS = (10, 30, 60)  # one continuous take of this many seconds (no cuts)
+SHOTS_PER_PRICE = 4  # one "final film" price buys 4 shots
 QUALITY = ("best", "hd", "fast")  # see config/settings.yaml cinematic.qualities
 
 
@@ -63,7 +66,9 @@ class CinematicPresetsOut(BaseModel):
     looks: list[PresetOut]
     seconds: list[float]
     max_shots: int
-    cost: int  # credits per film
+    lengths: list[int]
+    cost: int  # credits per SHOTS_PER_PRICE shots
+    shots_per_price: int
 
 
 @router.get("/cinematic/presets", response_model=CinematicPresetsOut)
@@ -73,8 +78,16 @@ def presets(settings: SettingsDep) -> CinematicPresetsOut:
         looks=[PresetOut(id=k, label=v.label) for k, v in LOOKS.items()],
         seconds=list(SECONDS),
         max_shots=MAX_SHOTS,
+        lengths=list(LENGTHS),
         cost=int(settings.raw["credits"]["final_ai_cost"]),
+        shots_per_price=SHOTS_PER_PRICE,
     )
+
+
+def film_cost(settings_raw: dict[str, object], shots: int) -> int:
+    """Credits for a film: one final price per 4 shots (a 3-minute film = 9 prices)."""
+    price = int(settings_raw["credits"]["final_ai_cost"])  # type: ignore[index]
+    return price * max(1, math.ceil(shots / SHOTS_PER_PRICE))
 
 
 @router.post("/cinematic/plan", response_model=PlanOut)
@@ -100,6 +113,10 @@ async def create_cinematic(
     letterbox: Annotated[bool, Form()] = True,
     quality: Annotated[str, Form(description="best, hd or fast")] = "hd",
     story: Annotated[bool, Form(description="turn a one-line idea into several shots")] = True,
+    length: Annotated[int, Form(description="one continuous take: 10, 30 or 60 seconds")] = 0,
+    camera: Annotated[
+        str, Form(description="one camera move for the whole film; empty = auto")
+    ] = "",
     consent: Annotated[bool, Form()] = False,
     image: Annotated[UploadFile | None, File(description="optional photo = first frame")] = None,
 ) -> JobOut:
@@ -119,8 +136,21 @@ async def create_cinematic(
         clean.append({"prompt": prompt, "camera": camera})
     if not clean:
         raise ValidationError("Describe at least one shot.")
+    if length and length not in LENGTHS:
+        raise ValidationError("Length must be 10 seconds, 30 seconds or 1 minute.")
+    # One continuous take: the director writes one line per ~5 s window of the video.
+    count = min(windows_for(length), MAX_SHOTS) if length else 4
     if story:
-        clean = auto_story(clean, MAX_SHOTS)
+        if length and len(clean) == 1 and count > 1:
+            # A chosen length always wins: even a detailed description becomes a story.
+            clean = [{"prompt": p.prompt, "camera": p.camera}
+                     for p in plan_story(clean[0]["prompt"], count)]  # fmt: skip
+        else:
+            clean = auto_story(clean, count)
+    if camera:
+        if camera not in CAMERAS:
+            raise ValidationError("Please choose a camera move from the list.")
+        clean = [{**sh, "camera": camera} for sh in clean]
     if quality not in QUALITY:
         raise ValidationError("Quality must be best, hd or fast.")
     if look not in LOOKS:
@@ -140,7 +170,7 @@ async def create_cinematic(
         occasion=CINEMATIC,
         title_text=clean[0]["prompt"][:120],
         aspect=aspect,
-        duration=int(seconds * len(clean)),
+        duration=int(length or seconds * len(clean)),
         user_id=owner_id(user),
         paid=True,
         consent_at=utcnow() if has_image else None,
@@ -151,6 +181,7 @@ async def create_cinematic(
                 "seconds": seconds,
                 "letterbox": letterbox,
                 "quality": quality,
+                "length": length,  # > 0: one continuous take of this many seconds
             }
         ),
     )
@@ -170,7 +201,7 @@ async def create_cinematic(
                 job_id=job.id, path=storage.rel(saved.path), width=saved.width, height=saved.height
             )
         if user is not None:
-            credits.reserve(session, settings, job)  # 409 if not enough credits
+            credits.reserve(session, settings, job, film_cost(settings.raw, len(clean)))
         job.status = JobStatus.QUEUED_FINAL
         job.progress_message = "Waiting for the GPU..."
         session.add(job)
