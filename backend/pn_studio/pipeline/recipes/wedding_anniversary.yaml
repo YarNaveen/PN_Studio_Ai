@@ -16,6 +16,6 @@ outro:
   hi: हमेशा साथ
 seconds_per_photo: 3.0
 ai:
-  max_clips: 2
+  max_clips: 10
   motion_prompt: the couple smiles gently, soft breeze, slow cinematic push-in
 safety_suffix: faces unchanged, natural realistic movement, no distortion

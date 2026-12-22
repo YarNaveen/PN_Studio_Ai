@@ -16,6 +16,6 @@ outro:
   hi: हमारी दोस्ती के नाम
 seconds_per_photo: 3.0
 ai:
-  max_clips: 2
+  max_clips: 10
   motion_prompt: friends smile and laugh naturally, soft daylight, gentle camera move
 safety_suffix: faces unchanged, natural realistic movement, no distortion

@@ -16,7 +16,7 @@ outro:
   hi: दो दिल, एक सफ़र
 seconds_per_photo: 3.0
 ai:
-  max_clips: 2
+  max_clips: 10
   motion_prompt: the couple smiles warmly, flower petals drift, gentle cinematic camera
     move
 safety_suffix: faces unchanged, natural realistic movement, no distortion

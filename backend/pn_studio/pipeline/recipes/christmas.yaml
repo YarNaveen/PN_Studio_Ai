@@ -16,6 +16,6 @@ outro:
   hi: शांति, प्रेम और खुशियाँ
 seconds_per_photo: 3.0
 ai:
-  max_clips: 2
+  max_clips: 10
   motion_prompt: soft fairy lights twinkle, people smile warmly, gentle camera move
 safety_suffix: faces unchanged, natural realistic movement, no distortion

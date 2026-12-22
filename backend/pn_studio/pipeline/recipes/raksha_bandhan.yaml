@@ -16,6 +16,6 @@ outro:
   hi: प्यार का अटूट बंधन
 seconds_per_photo: 3.0
 ai:
-  max_clips: 2
+  max_clips: 10
   motion_prompt: siblings smile at each other, soft warm light, gentle camera move
 safety_suffix: faces unchanged, natural realistic movement, no distortion

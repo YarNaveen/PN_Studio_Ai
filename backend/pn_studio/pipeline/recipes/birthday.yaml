@@ -16,7 +16,7 @@ outro:
   hi: आपको जन्मदिन की ढेरों शुभकामनाएँ
 seconds_per_photo: 3.0
 ai:
-  max_clips: 2
+  max_clips: 10
   motion_prompt: the person smiles happily, soft party lights twinkle, gentle camera
     push-in
 safety_suffix: faces unchanged, natural realistic movement, no distortion

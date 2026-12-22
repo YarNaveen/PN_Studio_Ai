@@ -64,7 +64,7 @@ uploads:
 
 pipeline:
   max_preview_rounds: 2
-  max_ai_clips_per_video: 2
+  max_ai_clips_per_video: 10       # every photo with a verifiable face gets real AI motion (not a slideshow zoom)
   face_similarity_threshold: 0.45   # SFace cosine; OpenCV's same-person cut-off is 0.363
   face_check_required: true         # no face check available -> no AI clips (Ken Burns instead)
   face_retry_max: 2
