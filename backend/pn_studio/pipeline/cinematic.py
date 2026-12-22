@@ -133,7 +133,7 @@ class FilmSpec:
 
 # Wan2.2 5B sliding windows: 121 frames (~5 s at 24 fps), 5 frames shared between windows.
 WINDOW_FRAMES = 121
-WINDOW_OVERLAP = 5
+WINDOW_OVERLAP = 1  # Wan2.2 TI2V 5B continues each window from the last frame (WanGP rule)
 WINDOW_SECONDS = (WINDOW_FRAMES - WINDOW_OVERLAP) / 24
 
 

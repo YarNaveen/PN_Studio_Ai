@@ -136,6 +136,7 @@ async def create_cinematic(
         clean.append({"prompt": prompt, "camera": camera})
     if not clean:
         raise ValidationError("Describe at least one shot.")
+    idea = clean[0]["prompt"]  # the user's own words = the film's title in the gallery
     if length and length not in LENGTHS:
         raise ValidationError("Length must be 10 seconds, 30 seconds or 1 minute.")
     # One continuous take: the director writes one line per ~5 s window of the video.
@@ -168,7 +169,7 @@ async def create_cinematic(
 
     job = Job(
         occasion=CINEMATIC,
-        title_text=clean[0]["prompt"][:120],
+        title_text=idea[:120],
         aspect=aspect,
         duration=int(length or seconds * len(clean)),
         user_id=owner_id(user),

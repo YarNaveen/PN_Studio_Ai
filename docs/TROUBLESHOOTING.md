@@ -55,6 +55,11 @@ WanGP's own VRAM allocator DLL (`mmgp/allocator/vmm_alloc_*.dll`) is unsigned. W
 `--vram-allocator default` (PyTorch's allocator) — see `wangp.extra_cli_args` in `config/settings.yaml`.
 The same block hit `soxr` (audio resampling): `wangp_runner.py` replaces it with a stub (not needed for image-to-video).
 
+**`DLL load failed while importing _torchaudio`** (seen 2026-12-22: Windows started blocking a file it had
+allowed for days). WanGP's audio / TTS model handlers import `torchaudio` at start-up. `wangp_runner.py` now
+puts a stand-in package in its place when it can't load (`_BlockedModule`): our video models never use audio,
+and any real use raises a clear error. No change to the security policy.
+
 ## SadTalker (talking photo) falls back to "still photo + voice"
 The real reason is in `data/logs/` ("SadTalker failed (code ...)"). Problems we hit and fixed in
 `scripts/setup_sadtalker.py` (re-run `python scripts/setup_sadtalker.py --patch` after any reinstall):

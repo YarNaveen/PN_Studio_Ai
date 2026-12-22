@@ -141,3 +141,22 @@ def test_photo_without_clear_face_is_not_animated(tmp_path: Path) -> None:
     )
     assert out.path is None and out.fallback_reason == "no clear face to verify"
     assert engine.calls == []  # no GPU time spent
+
+
+def test_sliding_window_take_keeps_the_last_full_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WanGP saves the video after every window: the last file is the whole take."""
+    partial, full = tmp_path / "w1.mp4", tmp_path / "w2.mp4"
+    partial.write_bytes(b"5 seconds")
+    full.write_bytes(b"10 seconds")
+    eng = LocalWanGPEngine(WanGPConfig(root=tmp_path), tmp_path / "work")
+    monkeypatch.setattr(eng, "is_available", lambda: True)
+    monkeypatch.setattr(
+        eng,
+        "_execute",
+        lambda *_a, **_k: ({"success": True, "files": [str(partial), str(full)]}, ""),
+    )
+    out = eng.generate("p", None, 10, 720, 7, tmp_path / "take.mp4")
+    assert out.read_bytes() == b"10 seconds"
+    assert not partial.exists()  # partial copy cleaned up

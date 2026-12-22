@@ -293,7 +293,13 @@ class LocalWanGPEngine(VideoEngine):
                 raise OutOfMemoryError("CUDA out of memory")
             raise EngineError(f"WanGP failed: {errors[:300]}")
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(files[0]), out_path)
+        # Sliding windows: WanGP saves the video again after every ~5 s window, so the
+        # LAST file is the full take; the earlier ones are partial copies.
+        final = next((f for f in reversed(files) if f.exists()), files[-1])
+        shutil.move(str(final), out_path)
+        for partial in files:
+            if partial != final:
+                partial.unlink(missing_ok=True)
         self._record(seconds, gpu_s, vram, seed, True, None)
         log.info("WanGP done in %.0fs (peak VRAM %s MB)", gpu_s, vram)
         shutil.rmtree(job_dir / "out", ignore_errors=True)

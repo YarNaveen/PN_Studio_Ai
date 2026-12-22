@@ -58,7 +58,7 @@ const ASPECTS = [
 /** Same rule as the backend (pipeline/cinematic.py windows_for). */
 function windowsFor(seconds: number): number {
   const frames = Math.round((seconds * 24) / 4) * 4 + 1;
-  return frames <= 121 ? 1 : 1 + Math.ceil((frames - 121) / 116);
+  return frames <= 121 ? 1 : 1 + Math.ceil((frames - 121) / 120);
 }
 
 function formatMinutes(min: number): string {

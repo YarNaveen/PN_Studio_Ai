@@ -34,25 +34,65 @@ def _trust_system_certificates() -> None:
         pass
 
 
-def _stub_blocked_audio_libs() -> None:
-    """Windows App Control blocks some unsigned DLLs (e.g. soxr, used by librosa for audio
-    resampling). Image-to-video never resamples audio, so if the real module can't load we
-    put a placeholder in its place; using it raises a clear error instead of crashing imports."""
-    import types
+class _BlockedModule:
+    """Stand-in for a package whose DLL Windows App Control blocks.
 
-    for name in ("soxr",):
+    Any name imported from it (functions, classes, submodules such as
+    `torchaudio.functional.functional`) resolves to a placeholder class: importing and
+    subclassing work, so WanGP can load model handlers we never use; actually calling
+    one raises a clear error."""
+
+    @staticmethod
+    def install(name: str, reason: str) -> None:
+        import importlib.abc
+        import importlib.machinery
+        import types
+
+        def placeholder(attr: str) -> type:
+            def _blocked(*_a: object, **_k: object) -> None:
+                raise RuntimeError(f"{attr}: {reason}")
+
+            return type(attr, (), {"__init__": _blocked, "__call__": _blocked})
+
+        class _Module(types.ModuleType):
+            def __getattr__(self, attr: str) -> object:
+                if attr.startswith("__"):
+                    raise AttributeError(attr)
+                full = f"{self.__name__}.{attr}"
+                if full in sys.modules:
+                    return sys.modules[full]
+                return placeholder(attr)
+
+        class _Finder(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+            def find_spec(self, fullname: str, path: object, target: object = None) -> Any:
+                if fullname == name or fullname.startswith(name + "."):
+                    return importlib.machinery.ModuleSpec(fullname, self, is_package=True)
+                return None
+
+            def create_module(self, spec: Any) -> types.ModuleType:
+                mod = _Module(spec.name)
+                mod.__path__ = []  # a package, so submodule imports work
+                mod.__version__ = "0.0.0"  # type: ignore[attr-defined]
+                return mod
+
+            def exec_module(self, module: types.ModuleType) -> None:
+                pass
+
+        for key in [k for k in sys.modules if k == name or k.startswith(name + ".")]:
+            del sys.modules[key]  # drop the half-imported real package
+        sys.meta_path.insert(0, _Finder())
+
+
+def _stub_blocked_audio_libs() -> None:
+    """Windows App Control blocks some unsigned DLLs (soxr, used by librosa; torchaudio,
+    imported at load time by WanGP's audio / TTS model handlers). Our video models never
+    use them, so if the real module can't load we put a placeholder in its place; using it
+    raises a clear error instead of crashing every import."""
+    for name in ("soxr", "torchaudio"):
         try:
             __import__(name)
-        except ImportError as exc:
-            stub = types.ModuleType(name)
-            reason = f"{name} unavailable on this machine ({exc})"
-
-            def _blocked(*_a: object, _reason: str = reason, **_k: object) -> None:
-                raise RuntimeError(_reason)
-
-            stub.resample = _blocked  # type: ignore[attr-defined]
-            stub.__version__ = "0.0.0"  # type: ignore[attr-defined]
-            sys.modules[name] = stub
+        except (ImportError, OSError) as exc:
+            _BlockedModule.install(name, f"{name} unavailable on this machine ({exc})")
 
 
 def _init_session(cfg: dict[str, object]) -> object:

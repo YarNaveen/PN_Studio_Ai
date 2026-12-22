@@ -172,7 +172,7 @@ def test_continuous_take_is_one_video(env: Env, tmp_path: Path) -> None:  # noqa
     result = make_film(engine, spec, tmp_path / "w", tmp_path / "take.mp4")
     assert len(engine.calls) == 1  # ONE generation
     assert engine.calls[0]["seconds"] == 30
-    assert len(result.prompts) == 7 == windows_for(30)  # one line per ~5 s window
+    assert len(result.prompts) == 6 == windows_for(30)  # one line per ~5 s window
     assert probe_duration(result.video) == pytest.approx(30, abs=0.5)
 
     client, s, db = env
@@ -183,6 +183,7 @@ def test_continuous_take_is_one_video(env: Env, tmp_path: Path) -> None:  # noqa
     )
     assert r.status_code == 201, r.text
     assert r.json()["duration"] == 10
+    assert r.json()["title_text"] == "Diwali night"  # the user's idea, not a planned scene
     assert mock_worker(s, db).run_once()
     out = Path(s.path("outputs")) / r.json()["id"] / "cinematic.mp4"
     assert probe_duration(out) == pytest.approx(10, abs=0.5)
