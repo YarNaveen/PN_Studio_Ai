@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -152,6 +153,35 @@ def build_prompt(shot: Shot) -> str:
     if shot.image is not None:
         parts.append(FACE_WORDS)
     return ". ".join(p for p in parts if p) + "."
+
+
+# Shot words a director uses between cuts. One continuous take has no cuts, so the model
+# ignores a jump to "Close-up of ..." and stays on whoever is on screen: we drop them.
+CUT_WORDS = re.compile(
+    r"^\s*(wide establishing shot|close-up detail shot|close-up of happy faces|close-up|"
+    r"detail shot of hands, flowers and decorations|detail shot|medium shot|wide shot|"
+    r"slow motion moment|handheld shot moving among the people|handheld shot|"
+    r"high wide view from above|reaction shot of family members smiling|reaction shot|"
+    r"side angle)\s*(of\b|,)?\s*",
+    re.IGNORECASE,
+)
+
+
+def flow_prompt(shot: Shot, index: int) -> str:
+    """One line of a continuous take: line 1 opens the scene, later lines say how the SAME
+    unbroken shot moves on to the next moment (no cuts, no shot types)."""
+    if index == 0:
+        return build_prompt(shot)
+    subject = CUT_WORDS.sub("", shot.prompt.strip()).strip(" ,.") or shot.prompt.strip()
+    moved = Shot(
+        prompt=f"In the same unbroken shot, the camera moves on to reveal {subject}",
+        image=shot.image,
+        camera=shot.camera,
+        look=shot.look,
+        seconds=shot.seconds,
+        seed=shot.seed,
+    )
+    return build_prompt(moved)
 
 
 def _size(aspect: str, short: int) -> tuple[int, int]:
@@ -348,7 +378,10 @@ def _make_continuous(
     """One unbroken AI take of spec.length seconds: one prompt line per ~5 s window."""
     first = spec.shots[0]
     seconds = spec.length or sum(s.seconds for s in spec.shots)
-    lines = [build_prompt(s).replace("\n", " ") for s in spec.shots[: windows_for(seconds)]]
+    lines = [
+        flow_prompt(s, i).replace("\n", " ")
+        for i, s in enumerate(spec.shots[: windows_for(seconds)])
+    ]
     result = FilmResult(out, [], lines)
     log.info("cinematic take: %.0f s, %d windows", seconds, windows_for(seconds))
     if progress is not None:

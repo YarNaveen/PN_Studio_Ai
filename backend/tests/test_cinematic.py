@@ -115,7 +115,7 @@ def test_long_film_plan_and_cost(env: Env) -> None:  # noqa: F811
     from pn_studio.api.v1.cinematic import film_cost
     from pn_studio.pipeline.director import plan_story
 
-    client, s, _ = env
+    client, s, db = env
     presets = client.get("/api/v1/cinematic/presets", headers=H).json()
     assert presets["lengths"] == [10, 30, 60] and presets["max_shots"] == 36
     story = plan_story("south indian wedding with family", 36)
@@ -131,6 +131,14 @@ def test_long_film_plan_and_cost(env: Env) -> None:  # noqa: F811
         headers=H,
     )  # fmt: skip
     assert r.status_code == 201, r.text
+    from sqlmodel import Session
+
+    from pn_studio.db.models import Job
+
+    with Session(db) as ss:
+        planned = json.loads(ss.get(Job, r.json()["id"]).params)["shots"]  # type: ignore[union-attr]
+    assert len(planned) == 12  # one line per window of a 1 minute take
+    assert len({sh["camera"] for sh in planned}) >= 5  # not one camera move repeated
     bad = client.post("/api/v1/cinematic", data={"shots": json.dumps([{"prompt": "x"}]),
                                                   "length": "999"}, headers=H)  # fmt: skip
     assert bad.status_code == 422
@@ -231,3 +239,17 @@ def test_photo_without_face_gets_real_ai_motion(env: Env) -> None:  # noqa: F811
     assert len(ai.calls) == 1 and ai.calls[0]["image"] is not None  # the AI engine animated it
     job = client.get(f"/api/v1/jobs/{r.json()['id']}", headers=H).json()
     assert job["status"] == "done" and job["final"]["ai_clips"] == 1
+
+
+def test_continuous_take_lines_flow_without_cuts() -> None:
+    from pn_studio.pipeline.cinematic import Shot, flow_prompt
+    from pn_studio.pipeline.director import plan_story
+
+    plan = plan_story("wedding in india with people celebrating", 12)
+    lines = [flow_prompt(Shot(p.prompt, camera=p.camera), i) for i, p in enumerate(plan)]
+    assert lines[0].startswith("Wide establishing shot")  # the opening sets the scene
+    for line in lines[1:]:
+        assert line.startswith("In the same unbroken shot, the camera moves on to reveal ")
+        lower = line.lower()
+        assert "close-up of" not in lower and "detail shot" not in lower
+        assert "reaction shot" not in lower

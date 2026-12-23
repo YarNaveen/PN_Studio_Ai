@@ -25,6 +25,7 @@ class Secrets(BaseSettings):
     pn_file_secret: str = ""  # signs file links; empty = random secret kept in data/db
     pn_jwt_secret: str = ""  # signs login tokens; empty = random secret kept in data/db
     database_url: str = ""
+    database_ca_file: str = ""  # Supabase root CA file: verify the DB certificate fully
     supabase_url: str = ""
     supabase_anon_key: str = ""
     supabase_service_role_key: str = ""

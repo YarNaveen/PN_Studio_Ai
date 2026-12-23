@@ -18,7 +18,7 @@ from pn_studio.core.logging import get_logger
 log = get_logger(__name__)
 
 
-def make_engine(url: str, connect_timeout_s: int = 5) -> Engine:
+def make_engine(url: str, connect_timeout_s: int = 5, ca_file: str = "") -> Engine:
     """Create a SQLAlchemy engine for SQLite or Postgres."""
     if url.startswith("sqlite"):
         # Make sure the folder for the SQLite file exists.
@@ -31,20 +31,62 @@ def make_engine(url: str, connect_timeout_s: int = 5) -> Engine:
             dbapi_conn.execute("PRAGMA foreign_keys=ON")
 
         return engine
+    url, connect_args = postgres_driver(url, connect_timeout_s, ca_file)
     # Supabase pooler: pre_ping drops dead connections (free projects pause when idle).
     return create_engine(
-        url,
-        pool_pre_ping=True,
-        pool_size=5,
-        max_overflow=2,
-        connect_args={"connect_timeout": connect_timeout_s},
+        url, pool_pre_ping=True, pool_size=5, max_overflow=2, connect_args=connect_args
     )
+
+
+def _psycopg_loads() -> bool:
+    try:
+        import psycopg  # noqa: F401
+    except (ImportError, OSError):
+        return False
+    return True
+
+
+def postgres_driver(
+    url: str, connect_timeout_s: int = 5, ca_file: str = ""
+) -> tuple[str, dict[str, Any]]:
+    """psycopg (fast, C) when it loads; else pg8000 (pure Python, no DLLs).
+
+    Windows App Control on the dev laptop started blocking psycopg's `pq` DLL; pg8000 needs
+    no native files. Both connect over TLS to Supabase."""
+    scheme, sep, rest = url.partition("://")
+    if not sep or (scheme.endswith("+psycopg") and _psycopg_loads()):
+        return url, {"connect_timeout": connect_timeout_s}
+    if scheme in ("postgresql", "postgres") and _psycopg_loads():
+        return f"postgresql+psycopg://{rest}", {"connect_timeout": connect_timeout_s}
+    log.info("database: psycopg unavailable -> pure-Python pg8000 driver")
+    return f"postgresql+pg8000://{rest}", {
+        "timeout": connect_timeout_s,
+        "ssl_context": _tls_context(ca_file),
+    }
+
+
+def _tls_context(ca_file: str = "") -> Any:
+    """Always encrypted. Supabase signs its database certificate with its own root CA:
+    set DATABASE_CA_FILE in .env (the CA file from the Supabase dashboard) to verify it.
+    Without it we encrypt without verifying - the same as psycopg's default sslmode=prefer."""
+    import ssl
+
+    if ca_file.strip():
+        return ssl.create_default_context(cafile=ca_file)
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    return ctx
 
 
 @lru_cache
 def get_engine() -> Engine:
     s = get_settings()
-    return make_engine(s.database_url, int(s.raw["database"].get("connect_timeout_s", 5)))
+    return make_engine(
+        s.database_url,
+        int(s.raw["database"].get("connect_timeout_s", 5)),
+        s.secrets.database_ca_file,
+    )
 
 
 def db_kind(url: str) -> str:

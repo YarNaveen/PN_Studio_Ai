@@ -128,12 +128,12 @@ async def create_cinematic(
     clean = []
     for i, it in enumerate(items[:MAX_SHOTS]):
         prompt = _clean_text(str(it.get("prompt", "")), f"Shot {i + 1}", max_len=400)
-        camera = str(it.get("camera", "push_in"))
+        move = str(it.get("camera", "push_in"))  # not `camera`: that's the whole-film override
         if not prompt:
             continue
-        if camera not in CAMERAS:
+        if move not in CAMERAS:
             raise ValidationError(f"Shot {i + 1}: unknown camera move.")
-        clean.append({"prompt": prompt, "camera": camera})
+        clean.append({"prompt": prompt, "camera": move})
     if not clean:
         raise ValidationError("Describe at least one shot.")
     idea = clean[0]["prompt"]  # the user's own words = the film's title in the gallery
